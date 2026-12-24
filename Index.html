@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Сет-лист</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, Arial, sans-serif; background: #111; color: #eee; }
+  header { display: flex; gap: 6px; padding: 10px; background: #222; position: sticky; top: 0; }
+  header button { flex: 1; padding: 12px 4px; font-size: 16px; border: 0; border-radius: 8px; background: #333; color: #eee; }
+  header button.active { background: #3b82f6; color: #fff; }
+  section { display: none; padding: 14px; }
+  section.active { display: block; }
+  input, textarea { width: 100%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #444; background: #1c1c1c; color: #eee; margin-bottom: 8px; }
+  textarea { min-height: 220px; }
+  .btn { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff; margin: 4px 4px 4px 0; }
+  .btn.gray { background: #444; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 10px; background: #1c1c1c; border-radius: 8px; margin-bottom: 6px; }
+  .item .name { flex: 1; font-size: 17px; }
+  .item .name small { display: block; color: #9ca3af; font-size: 14px; }
+  .item button { padding: 8px 12px; font-size: 15px; border: 0; border-radius: 6px; background: #333; color: #eee; }
+  .item button.added { background: #16a34a; color: #fff; }
+  .artistHead { margin: 14px 0 6px; color: #3b82f6; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; }
+  #stage { position: fixed; inset: 0; background: #000; display: none; flex-direction: column; z-index: 10; }
+  #stage.on { display: flex; }
+  #stageTitle { padding: 12px 16px; font-size: 20px; color: #9ca3af; display: flex; justify-content: space-between; gap: 10px; }
+  #stageText { flex: 1; overflow-y: auto; padding: 8px 16px; font-size: 24px; line-height: 1.4; white-space: pre-wrap; }
+  #stageBar button.small { flex: 0 0 64px; padding: 22px 0; font-size: 20px; }
+  #stageBar { display: flex; gap: 8px; padding: 10px; }
+  #stageBar button { flex: 1; padding: 22px 0; font-size: 22px; border: 0; border-radius: 10px; background: #333; color: #fff; }
+  #stageBar button.next { background: #3b82f6; flex: 2; }
+</style>
+</head>
+<body>
+
+<header>
+  <button id="tab-lib" class="active" onclick="showTab('lib')">Песни</button>
+  <button id="tab-set" onclick="showTab('set')">Сет-лист</button>
+  <button id="tab-data" onclick="showTab('data')">Копия</button>
+</header>
+
+<section id="lib" class="active">
+  <input id="songTitle" placeholder="Название песни">
+  <input id="songArtist" placeholder="Исполнитель">
+  <textarea id="songText" placeholder="Текст песни"></textarea>
+  <button class="btn" onclick="saveSong()">Сохранить песню</button>
+  <button class="btn gray" onclick="clearForm()">Очистить</button>
+  <h3>Библиотека</h3>
+  <div id="songList"></div>
+</section>
+
+<section id="set">
+  <button class="btn" onclick="startShow()">▶ Начать выступление</button>
+  <h3>Порядок в сет-листе</h3>
+  <div id="setList"></div>
+</section>
+
+<section id="data">
+  <p>Сохрани копию песен в файл, а на другом устройстве загрузи её.</p>
+  <button class="btn" onclick="exportData()">Сохранить копию в файл</button>
+  <p></p>
+  <input type="file" id="importFile" accept=".json" onchange="importData(event)">
+</section>
+
+<div id="stage">
+  <div id="stageTitle"><span id="stageName"></span><span id="stageCount"></span></div>
+  <div id="stageText"></div>
+  <div id="stageBar">
+    <button class="small" onclick="fontStep(-2)">A−</button>
+    <button class="small" onclick="fontStep(2)">A+</button>
+    <button onclick="stageMove(-1)">◀ Назад</button>
+    <button class="next" onclick="stageMove(1)">Дальше ▶</button>
+    <button onclick="stopShow()">✕</button>
+  </div>
+</div>
+
+<script>
+  var data = JSON.parse(localStorage.getItem('setlistData') || '{"songs":[],"set":[]}');
+  var editId = null;
+  var pos = 0;
+
+  function persist() { localStorage.setItem('setlistData', JSON.stringify(data)); }
+
+  function showTab(name) {
+    ['lib','set','data'].forEach(function(t) {
+      document.getElementById(t).classList.toggle('active', t === name);
+      document.getElementById('tab-' + t).classList.toggle('active', t === name);
+    });
+    render();
+  }
+
+  function saveSong() {
+    var title = document.getElementById('songTitle').value.trim();
+    var artist = document.getElementById('songArtist').value.trim();
+    var text = document.getElementById('songText').value;
+    if (!title) { alert('Введи название'); return; }
+    if (editId) {
+      var s = data.songs.find(function(x) { return x.id === editId; });
+      s.title = title; s.artist = artist; s.text = text;
+    } else {
+      data.songs.push({ id: Date.now(), title: title, artist: artist, text: text });
+    }
+    persist(); clearForm(); render();
+  }
+
+  function clearForm() {
+    editId = null;
+    document.getElementById('songTitle').value = '';
+    document.getElementById('songArtist').value = '';
+    document.getElementById('songText').value = '';
+  }
+
+  function editSong(id) {
+    var s = data.songs.find(function(x) { return x.id === id; });
+    editId = id;
+    document.getElementById('songTitle').value = s.title;
+    document.getElementById('songArtist').value = s.artist || '';
+    document.getElementById('songText').value = s.text;
+    window.scrollTo(0, 0);
+  }
+
+  function deleteSong(id) {
+    if (!confirm('Удалить песню?')) return;
+    data.songs = data.songs.filter(function(x) { return x.id !== id; });
+    data.set = data.set.filter(function(x) { return x !== id; });
+    persist(); render();
+  }
+
+  function addToSet(id, btn) {
+    data.set.push(id); persist();
+    if (btn) {
+      btn.textContent = 'Добавлено ✓';
+      btn.classList.add('added');
+      setTimeout(function() { btn.textContent = 'В сет'; btn.classList.remove('added'); }, 1000);
+    }
+  }
+  function removeFromSet(i) { data.set.splice(i, 1); persist(); render(); }
+  function moveInSet(i, d) {
+    var j = i + d;
+    if (j < 0 || j >= data.set.length) return;
+    var t = data.set[i]; data.set[i] = data.set[j]; data.set[j] = t;
+    persist(); render();
+  }
+
+  function songById(id) { return data.songs.find(function(x) { return x.id === id; }); }
+
+  function fullName(s) { return s.artist ? s.artist + ' — ' + s.title : s.title; }
+
+  function render() {
+    var sorted = data.songs.slice().sort(function(a, b) {
+      var aa = (a.artist || '').toLowerCase(), ba = (b.artist || '').toLowerCase();
+      if (aa === '' && ba !== '') return 1;
+      if (ba === '' && aa !== '') return -1;
+      if (aa !== ba) return aa < ba ? -1 : 1;
+      return a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1;
+    });
+    var html = '';
+    var last = null;
+    sorted.forEach(function(s) {
+      var group = s.artist || 'Без исполнителя';
+      if (group !== last) {
+        html += '<div class="artistHead">' + esc(group) + '</div>';
+        last = group;
+      }
+      html += '<div class="item"><span class="name">' + esc(s.title) + '</span>' +
+        '<button onclick="addToSet(' + s.id + ', this)">В сет</button>' +
+        '<button onclick="editSong(' + s.id + ')">Правка</button>' +
+        '<button onclick="deleteSong(' + s.id + ')">✕</button></div>';
+    });
+    document.getElementById('songList').innerHTML = html || '<p>Песен пока нет.</p>';
+
+    var sh = '';
+    data.set.forEach(function(id, i) {
+      var s = songById(id);
+      if (!s) return;
+      sh += '<div class="item"><span class="name">' + (i + 1) + '. ' + esc(s.title) +
+        (s.artist ? '<small>' + esc(s.artist) + '</small>' : '') + '</span>' +
+        '<button onclick="moveInSet(' + i + ',-1)">↑</button>' +
+        '<button onclick="moveInSet(' + i + ',1)">↓</button>' +
+        '<button onclick="removeFromSet(' + i + ')">✕</button></div>';
+    });
+    document.getElementById('setList').innerHTML = sh || '<p>Сет-лист пуст. Добавь песни кнопкой «В сет» на вкладке «Песни».</p>';
+  }
+
+  function esc(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function startShow() {
+    if (!data.set.length) { alert('Сет-лист пуст'); return; }
+    pos = 0; showStage(); applyFont();
+    document.getElementById('stage').classList.add('on');
+  }
+  var fontSize = parseInt(localStorage.getItem('setlistFont') || '24', 10);
+  function applyFont() { document.getElementById('stageText').style.fontSize = fontSize + 'px'; }
+  function fontStep(d) {
+    fontSize = Math.max(12, Math.min(80, fontSize + d));
+    localStorage.setItem('setlistFont', fontSize);
+    applyFont();
+  }
+  function stopShow() { document.getElementById('stage').classList.remove('on'); }
+  function stageMove(d) {
+    var n = pos + d;
+    if (n < 0 || n >= data.set.length) return;
+    pos = n; showStage();
+  }
+  function showStage() {
+    var s = songById(data.set[pos]);
+    document.getElementById('stageName').textContent = s ? fullName(s) : '';
+    document.getElementById('stageCount').textContent = (pos + 1) + ' / ' + data.set.length;
+    document.getElementById('stageText').textContent = s ? s.text : '';
+    document.getElementById('stageText').scrollTop = 0;
+  }
+
+  function exportData() {
+    var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'setlist-backup.json';
+    a.click();
+  }
+
+  function importData(e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function() {
+      try {
+        var d = JSON.parse(r.result);
+        if (!d.songs || !d.set) throw 1;
+        data = d; persist(); render(); alert('Готово');
+      } catch (x) { alert('Файл не подходит'); }
+    };
+    r.readAsText(f);
+  }
+
+  render();
+</script>
+</body>
+</html>
