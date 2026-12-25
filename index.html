@@ -79,7 +79,7 @@
   <div id="formBody">
     <input id="songTitle" placeholder="Название песни">
     <input id="songArtist" placeholder="Исполнитель">
-    <input id="songDur" placeholder="Длительность, например 3:45" inputmode="numeric">
+    <input id="songDur" placeholder="Длительность: набери цифры, например 345" inputmode="numeric" oninput="maskDur(this)">
     <textarea id="songText" placeholder="Текст песни"></textarea>
     <button class="btn" onclick="saveSong()">Сохранить песню</button>
     <button class="btn gray" onclick="clearForm()">Очистить</button>
@@ -174,6 +174,18 @@
     data.sets.pop();
     if (data.cur > data.sets.length - 1) data.cur = data.sets.length - 1;
     persist(); render();
+  }
+
+  // Поле длительности: цифры сдвигаются справа налево, двоеточие ставится само.
+  // Набрал 3, 4, 5 и увидел 0:03, потом 0:34, потом 3:45.
+  function maskDur(el) {
+    var d = el.value.replace(/\D/g, '').slice(-4).replace(/^0+(?=\d)/, '');
+    if (!d) { el.value = ''; return; }
+    while (d.length < 3) d = '0' + d;
+    var mins = d.slice(0, d.length - 2);
+    var secs = d.slice(-2);
+    if (parseInt(secs, 10) > 59) secs = '59';
+    el.value = parseInt(mins, 10) + ':' + secs;
   }
 
   // Длительность: "3:45" превращается в секунды, пустое поле значит «не указана»
