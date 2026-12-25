@@ -48,14 +48,16 @@
 </header>
 
 <section id="lib" class="active">
+  <h3 id="formTitle">Добавить новую песню</h3>
   <input id="songTitle" placeholder="Название песни">
   <input id="songArtist" placeholder="Исполнитель">
   <input id="songDur" placeholder="Длительность, например 3:45" inputmode="numeric">
   <textarea id="songText" placeholder="Текст песни"></textarea>
   <button class="btn" onclick="saveSong()">Сохранить песню</button>
   <button class="btn gray" onclick="clearForm()">Очистить</button>
-  <h3>Библиотека</h3>
+  <h3>Добавить песни в сеты</h3>
   <div class="setbar" id="setbarLib"></div>
+  <h3>Библиотека</h3>
   <div id="songList"></div>
 </section>
 
@@ -165,6 +167,7 @@
 
   function clearForm() {
     editId = null;
+    document.getElementById('formTitle').textContent = 'Добавить новую песню';
     document.getElementById('songTitle').value = '';
     document.getElementById('songArtist').value = '';
     document.getElementById('songDur').value = '';
@@ -174,6 +177,7 @@
   function editSong(id) {
     var s = data.songs.find(function(x) { return x.id === id; });
     editId = id;
+    document.getElementById('formTitle').textContent = 'Правка песни';
     document.getElementById('songTitle').value = s.title;
     document.getElementById('songArtist').value = s.artist || '';
     document.getElementById('songDur').value = s.dur ? fmtDur(s.dur) : '';
