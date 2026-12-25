@@ -16,6 +16,9 @@
   textarea { min-height: 220px; }
   .btn { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff; margin: 4px 4px 4px 0; }
   .btn.gray { background: #444; }
+  #formHead { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 8px; background: #1c1c1c; border-radius: 8px; font-size: 18px; font-weight: 600; cursor: pointer; }
+  #formBody { display: none; }
+  #formBody.open { display: block; }
   .setbar { display: flex; gap: 6px; margin-bottom: 12px; }
   .setbar button { flex: 1; padding: 12px 4px; font-size: 16px; border: 1px solid #444; border-radius: 8px; background: #1c1c1c; color: #eee; }
   .setbar button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
@@ -48,13 +51,15 @@
 </header>
 
 <section id="lib" class="active">
-  <h3 id="formTitle">Добавить новую песню</h3>
-  <input id="songTitle" placeholder="Название песни">
-  <input id="songArtist" placeholder="Исполнитель">
-  <input id="songDur" placeholder="Длительность, например 3:45" inputmode="numeric">
-  <textarea id="songText" placeholder="Текст песни"></textarea>
-  <button class="btn" onclick="saveSong()">Сохранить песню</button>
-  <button class="btn gray" onclick="clearForm()">Очистить</button>
+  <div id="formHead" onclick="toggleForm()"><span id="formTitle">Добавить новую песню</span><span id="formArrow">▼</span></div>
+  <div id="formBody">
+    <input id="songTitle" placeholder="Название песни">
+    <input id="songArtist" placeholder="Исполнитель">
+    <input id="songDur" placeholder="Длительность, например 3:45" inputmode="numeric">
+    <textarea id="songText" placeholder="Текст песни"></textarea>
+    <button class="btn" onclick="saveSong()">Сохранить песню</button>
+    <button class="btn gray" onclick="clearForm()">Очистить</button>
+  </div>
   <h3>Добавить песни в сеты</h3>
   <div class="setbar" id="setbarLib"></div>
   <h3>Библиотека</h3>
@@ -113,6 +118,14 @@
     render();
   }
 
+  function setForm(open) {
+    document.getElementById('formBody').classList.toggle('open', open);
+    document.getElementById('formArrow').textContent = open ? '▲' : '▼';
+  }
+  function toggleForm() {
+    setForm(!document.getElementById('formBody').classList.contains('open'));
+  }
+
   function chooseSet(i) { data.cur = i; persist(); render(); }
 
   function addSet() {
@@ -162,7 +175,7 @@
     } else {
       data.songs.push({ id: Date.now(), title: title, artist: artist, text: text, dur: dur });
     }
-    persist(); clearForm(); render();
+    persist(); clearForm(); setForm(false); render();
   }
 
   function clearForm() {
@@ -182,6 +195,7 @@
     document.getElementById('songArtist').value = s.artist || '';
     document.getElementById('songDur').value = s.dur ? fmtDur(s.dur) : '';
     document.getElementById('songText').value = s.text;
+    setForm(true);
     window.scrollTo(0, 0);
   }
 
