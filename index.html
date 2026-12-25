@@ -33,7 +33,7 @@
   #formHead { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 8px; background: var(--card); border-radius: 12px; font-size: 17px; font-weight: 600; color: var(--blue); cursor: pointer; }
   #formBody { display: none; }
   #formBody.open { display: block; }
-  .setbar { display: flex; gap: 6px; margin-bottom: 12px; }
+  .setbar { display: flex; gap: 6px; padding: 8px 0; margin-bottom: 8px; position: sticky; top: 53px; z-index: 4; background: var(--bg); }
   .setbar button { flex: 1; padding: 11px 4px; font-size: 16px; font-weight: 500; border: 0; border-radius: 10px; background: var(--card); color: var(--text); }
   .setbar button.active { background: var(--blue); color: #fff; }
   .setbar button.pm { flex: 0 0 46px; font-size: 22px; background: var(--fill); color: var(--blue); }
@@ -61,11 +61,11 @@
 <header>
   <button id="tab-lib" class="active" onclick="showTab('lib')">Песни</button>
   <button id="tab-set" onclick="showTab('set')">Сет-лист</button>
-  <button id="tab-data" onclick="showTab('data')">Экспорт файла</button>
+  <button id="tab-data" onclick="showTab('data')">Экспорт-импорт</button>
 </header>
 
 <section id="lib" class="active">
-  <h3>Добавить песни в сеты</h3>
+  <h3>Добавить песни в сет</h3>
   <div class="setbar" id="setbarLib"></div>
   <p class="hint">Выбери песню из библиотеки</p>
   <hr class="divider">
@@ -93,7 +93,7 @@
 
 <section id="data">
   <p>Сохрани копию песен в файл, а на другом устройстве загрузи её.</p>
-  <button class="btn" onclick="exportData()">Экспорт файла</button>
+  <button class="btn" onclick="exportData()">Экспорт</button>
   <p></p>
   <input type="file" id="importFile" accept=".json" onchange="importData(event)">
 </section>
