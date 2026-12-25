@@ -16,6 +16,9 @@
   textarea { min-height: 220px; }
   .btn { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff; margin: 4px 4px 4px 0; }
   .btn.gray { background: #444; }
+  .setbar { display: flex; gap: 6px; margin-bottom: 12px; }
+  .setbar button { flex: 1; padding: 12px 4px; font-size: 16px; border: 1px solid #444; border-radius: 8px; background: #1c1c1c; color: #eee; }
+  .setbar button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
   .item { display: flex; align-items: center; gap: 8px; padding: 10px; background: #1c1c1c; border-radius: 8px; margin-bottom: 6px; }
   .item .name { flex: 1; font-size: 17px; }
   .item .name small { display: block; color: #9ca3af; font-size: 14px; }
@@ -26,9 +29,9 @@
   #stage.on { display: flex; }
   #stageTitle { padding: 12px 16px; font-size: 20px; color: #9ca3af; display: flex; justify-content: space-between; gap: 10px; }
   #stageText { flex: 1; overflow-y: auto; padding: 8px 16px; font-size: 24px; line-height: 1.4; white-space: pre-wrap; }
-  #stageBar button.small { flex: 0 0 64px; padding: 22px 0; font-size: 20px; }
   #stageBar { display: flex; gap: 8px; padding: 10px; }
   #stageBar button { flex: 1; padding: 22px 0; font-size: 22px; border: 0; border-radius: 10px; background: #333; color: #fff; }
+  #stageBar button.small { flex: 0 0 64px; padding: 22px 0; font-size: 20px; }
   #stageBar button.next { background: #3b82f6; flex: 2; }
 </style>
 </head>
@@ -47,12 +50,14 @@
   <button class="btn" onclick="saveSong()">Сохранить песню</button>
   <button class="btn gray" onclick="clearForm()">Очистить</button>
   <h3>Библиотека</h3>
+  <div class="setbar" id="setbarLib"></div>
   <div id="songList"></div>
 </section>
 
 <section id="set">
+  <div class="setbar" id="setbarSet"></div>
   <button class="btn" onclick="startShow()">▶ Начать выступление</button>
-  <h3>Порядок в сет-листе</h3>
+  <h3 id="setTitle">Порядок в сете</h3>
   <div id="setList"></div>
 </section>
 
@@ -77,10 +82,19 @@
 
 <script>
   var data = JSON.parse(localStorage.getItem('setlistData') || '{"songs":[],"set":[]}');
+
+  // Переход со старого формата: один сет становится «Сетом 1»
+  if (!data.sets) {
+    data.sets = [data.set || [], [], []];
+    delete data.set;
+  }
+  if (data.cur === undefined) data.cur = 0;
+
   var editId = null;
   var pos = 0;
 
   function persist() { localStorage.setItem('setlistData', JSON.stringify(data)); }
+  function curSet() { return data.sets[data.cur]; }
 
   function showTab(name) {
     ['lib','set','data'].forEach(function(t) {
@@ -89,6 +103,8 @@
     });
     render();
   }
+
+  function chooseSet(i) { data.cur = i; persist(); render(); }
 
   function saveSong() {
     var title = document.getElementById('songTitle').value.trim();
@@ -123,31 +139,44 @@
   function deleteSong(id) {
     if (!confirm('Удалить песню?')) return;
     data.songs = data.songs.filter(function(x) { return x.id !== id; });
-    data.set = data.set.filter(function(x) { return x !== id; });
+    data.sets = data.sets.map(function(st) { return st.filter(function(x) { return x !== id; }); });
     persist(); render();
   }
 
-  function addToSet(id, btn) {
-    data.set.push(id); persist();
-    if (btn) {
-      btn.textContent = 'Добавлено ✓';
-      btn.classList.add('added');
-      setTimeout(function() { btn.textContent = 'В сет'; btn.classList.remove('added'); }, 1000);
-    }
+  // Нажал: песня добавилась в выбранный сет. Нажал ещё раз: убралась.
+  function toggleInSet(id) {
+    var st = curSet();
+    var i = st.indexOf(id);
+    if (i >= 0) st.splice(i, 1); else st.push(id);
+    persist(); render();
   }
-  function removeFromSet(i) { data.set.splice(i, 1); persist(); render(); }
+  function removeFromSet(i) { curSet().splice(i, 1); persist(); render(); }
   function moveInSet(i, d) {
+    var st = curSet();
     var j = i + d;
-    if (j < 0 || j >= data.set.length) return;
-    var t = data.set[i]; data.set[i] = data.set[j]; data.set[j] = t;
+    if (j < 0 || j >= st.length) return;
+    var t = st[i]; st[i] = st[j]; st[j] = t;
     persist(); render();
   }
 
   function songById(id) { return data.songs.find(function(x) { return x.id === id; }); }
-
   function fullName(s) { return s.artist ? s.artist + ' — ' + s.title : s.title; }
 
+  function setbarHtml() {
+    var h = '';
+    for (var i = 0; i < data.sets.length; i++) {
+      h += '<button class="' + (i === data.cur ? 'active' : '') + '" onclick="chooseSet(' + i + ')">Сет ' + (i + 1) + '</button>';
+    }
+    return h;
+  }
+
   function render() {
+    var bar = setbarHtml();
+    document.getElementById('setbarLib').innerHTML = bar;
+    document.getElementById('setbarSet').innerHTML = bar;
+    document.getElementById('setTitle').textContent = 'Порядок в сете ' + (data.cur + 1);
+
+    var st = curSet();
     var sorted = data.songs.slice().sort(function(a, b) {
       var aa = (a.artist || '').toLowerCase(), ba = (b.artist || '').toLowerCase();
       if (aa === '' && ba !== '') return 1;
@@ -163,15 +192,16 @@
         html += '<div class="artistHead">' + esc(group) + '</div>';
         last = group;
       }
+      var inSet = st.indexOf(s.id) >= 0;
       html += '<div class="item"><span class="name">' + esc(s.title) + '</span>' +
-        '<button onclick="addToSet(' + s.id + ', this)">В сет</button>' +
+        '<button class="' + (inSet ? 'added' : '') + '" onclick="toggleInSet(' + s.id + ')">' + (inSet ? 'В сете ✓' : 'В сет') + '</button>' +
         '<button onclick="editSong(' + s.id + ')">Правка</button>' +
         '<button onclick="deleteSong(' + s.id + ')">✕</button></div>';
     });
     document.getElementById('songList').innerHTML = html || '<p>Песен пока нет.</p>';
 
     var sh = '';
-    data.set.forEach(function(id, i) {
+    st.forEach(function(id, i) {
       var s = songById(id);
       if (!s) return;
       sh += '<div class="item"><span class="name">' + (i + 1) + '. ' + esc(s.title) +
@@ -180,7 +210,7 @@
         '<button onclick="moveInSet(' + i + ',1)">↓</button>' +
         '<button onclick="removeFromSet(' + i + ')">✕</button></div>';
     });
-    document.getElementById('setList').innerHTML = sh || '<p>Сет-лист пуст. Добавь песни кнопкой «В сет» на вкладке «Песни».</p>';
+    document.getElementById('setList').innerHTML = sh || '<p>Этот сет пуст. Добавь песни кнопкой «В сет» на вкладке «Песни».</p>';
   }
 
   function esc(t) {
@@ -188,7 +218,7 @@
   }
 
   function startShow() {
-    if (!data.set.length) { alert('Сет-лист пуст'); return; }
+    if (!curSet().length) { alert('Этот сет пуст'); return; }
     pos = 0; showStage(); applyFont();
     document.getElementById('stage').classList.add('on');
   }
@@ -202,13 +232,13 @@
   function stopShow() { document.getElementById('stage').classList.remove('on'); }
   function stageMove(d) {
     var n = pos + d;
-    if (n < 0 || n >= data.set.length) return;
+    if (n < 0 || n >= curSet().length) return;
     pos = n; showStage();
   }
   function showStage() {
-    var s = songById(data.set[pos]);
+    var s = songById(curSet()[pos]);
     document.getElementById('stageName').textContent = s ? fullName(s) : '';
-    document.getElementById('stageCount').textContent = (pos + 1) + ' / ' + data.set.length;
+    document.getElementById('stageCount').textContent = 'Сет ' + (data.cur + 1) + ' · ' + (pos + 1) + ' / ' + curSet().length;
     document.getElementById('stageText').textContent = s ? s.text : '';
     document.getElementById('stageText').scrollTop = 0;
   }
@@ -228,7 +258,9 @@
     r.onload = function() {
       try {
         var d = JSON.parse(r.result);
-        if (!d.songs || !d.set) throw 1;
+        if (!d.songs) throw 1;
+        if (!d.sets) { d.sets = [d.set || [], [], []]; delete d.set; }
+        if (d.cur === undefined) d.cur = 0;
         data = d; persist(); render(); alert('Готово');
       } catch (x) { alert('Файл не подходит'); }
     };
@@ -236,7 +268,6 @@
   }
 
   render();
- if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
 </script>
 </body>
 </html>
