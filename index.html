@@ -2,36 +2,50 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Сет-лист</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, Arial, sans-serif; background: #111; color: #eee; }
-  header { display: flex; gap: 6px; padding: 10px; background: #222; position: sticky; top: 0; }
-  header button { flex: 1; padding: 12px 4px; font-size: 16px; border: 0; border-radius: 8px; background: #333; color: #eee; }
-  header button.active { background: #3b82f6; color: #fff; }
-  section { display: none; padding: 14px; }
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --text: #000000; --sub: #8e8e93; --line: #d1d1d6;
+    --blue: #007aff; --green: #34c759; --orange: #ff9500; --fill: #e5e5ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --card: #1c1c1e; --text: #ffffff; --sub: #8e8e93; --line: #38383a;
+      --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --fill: #2c2c2e;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Arial, sans-serif; background: var(--bg); color: var(--text); padding-top: env(safe-area-inset-top); }
+  header { display: flex; gap: 2px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header button { flex: 1; padding: 9px 4px; font-size: 15px; font-weight: 500; border: 0; border-radius: 9px; background: transparent; color: var(--sub); }
+  header button.active { background: var(--fill); color: var(--blue); }
+  section { display: none; padding: 16px; }
   section.active { display: block; }
-  input, textarea { width: 100%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #444; background: #1c1c1c; color: #eee; margin-bottom: 8px; }
+  h3 { margin: 4px 0 10px; font-size: 13px; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; }
+  input, textarea { width: 100%; padding: 12px; font-size: 17px; font-family: inherit; border-radius: 10px; border: 0; background: var(--card); color: var(--text); margin-bottom: 8px; }
   textarea { min-height: 220px; }
-  .btn { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff; margin: 4px 4px 4px 0; }
-  .btn.gray { background: #444; }
-  #formHead { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 8px; background: #1c1c1c; border-radius: 8px; font-size: 18px; font-weight: 600; cursor: pointer; }
+  .btn { padding: 12px 18px; font-size: 17px; font-weight: 600; border: 0; border-radius: 12px; background: var(--blue); color: #fff; margin: 4px 6px 4px 0; }
+  .btn.gray { background: var(--fill); color: var(--blue); }
+  .divider { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+  .hint { color: var(--sub); font-size: 14px; margin: 0 0 10px; }
+  #formHead { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 8px; background: var(--card); border-radius: 12px; font-size: 17px; font-weight: 600; color: var(--blue); cursor: pointer; }
   #formBody { display: none; }
   #formBody.open { display: block; }
   .setbar { display: flex; gap: 6px; margin-bottom: 12px; }
-  .setbar button { flex: 1; padding: 12px 4px; font-size: 16px; border: 1px solid #444; border-radius: 8px; background: #1c1c1c; color: #eee; }
-  .setbar button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
-  .setbar button.pm { flex: 0 0 48px; font-size: 20px; background: #333; }
-  .item { display: flex; align-items: center; gap: 8px; padding: 10px; background: #1c1c1c; border-radius: 8px; margin-bottom: 6px; }
+  .setbar button { flex: 1; padding: 11px 4px; font-size: 16px; font-weight: 500; border: 0; border-radius: 10px; background: var(--card); color: var(--text); }
+  .setbar button.active { background: var(--blue); color: #fff; }
+  .setbar button.pm { flex: 0 0 46px; font-size: 22px; background: var(--fill); color: var(--blue); }
+  .item { display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--card); border-radius: 12px; margin-bottom: 8px; }
   .item .name { flex: 1; font-size: 17px; }
-  .item .name small { display: block; color: #9ca3af; font-size: 14px; }
-  .item button { padding: 8px 12px; font-size: 15px; border: 0; border-radius: 6px; background: #333; color: #eee; }
-  .item button.added { background: #16a34a; color: #fff; }
-  .item button.other { background: #ca8a04; color: #fff; }
-  .artistHead { margin: 14px 0 6px; color: #3b82f6; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; }
-  #total { margin-top: 10px; padding: 12px; background: #1c1c1c; border-radius: 8px; font-size: 17px; }
-  #total small { display: block; color: #9ca3af; font-size: 14px; margin-top: 4px; }
+  .item .name small { display: block; color: var(--sub); font-size: 14px; margin-top: 2px; }
+  .item button { padding: 8px 12px; font-size: 15px; font-weight: 500; border: 0; border-radius: 8px; background: var(--fill); color: var(--blue); }
+  .item button.added { background: var(--green); color: #fff; }
+  .item button.other { background: var(--orange); color: #fff; }
+  .artistHead { margin: 18px 0 8px; color: var(--sub); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  #total { margin-top: 12px; padding: 14px; background: var(--card); border-radius: 12px; font-size: 17px; }
+  #total small { display: block; color: var(--sub); font-size: 14px; margin-top: 4px; }
   #stage { position: fixed; inset: 0; background: #000; display: none; flex-direction: column; z-index: 10; }
   #stage.on { display: flex; }
   #stageTitle { padding: 12px 16px; font-size: 20px; color: #9ca3af; display: flex; justify-content: space-between; gap: 10px; }
@@ -51,6 +65,10 @@
 </header>
 
 <section id="lib" class="active">
+  <h3>Добавить песни в сеты</h3>
+  <div class="setbar" id="setbarLib"></div>
+  <p class="hint">Выбери песню из библиотеки</p>
+  <hr class="divider">
   <div id="formHead" onclick="toggleForm()"><span id="formTitle">Добавить новую песню</span><span id="formArrow">▼</span></div>
   <div id="formBody">
     <input id="songTitle" placeholder="Название песни">
@@ -60,8 +78,7 @@
     <button class="btn" onclick="saveSong()">Сохранить песню</button>
     <button class="btn gray" onclick="clearForm()">Очистить</button>
   </div>
-  <h3>Добавить песни в сеты</h3>
-  <div class="setbar" id="setbarLib"></div>
+  <hr class="divider">
   <h3>Библиотека</h3>
   <div id="songList"></div>
 </section>
