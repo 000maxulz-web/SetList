@@ -19,12 +19,16 @@
   .setbar { display: flex; gap: 6px; margin-bottom: 12px; }
   .setbar button { flex: 1; padding: 12px 4px; font-size: 16px; border: 1px solid #444; border-radius: 8px; background: #1c1c1c; color: #eee; }
   .setbar button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+  .setbar button.pm { flex: 0 0 48px; font-size: 20px; background: #333; }
   .item { display: flex; align-items: center; gap: 8px; padding: 10px; background: #1c1c1c; border-radius: 8px; margin-bottom: 6px; }
   .item .name { flex: 1; font-size: 17px; }
   .item .name small { display: block; color: #9ca3af; font-size: 14px; }
   .item button { padding: 8px 12px; font-size: 15px; border: 0; border-radius: 6px; background: #333; color: #eee; }
   .item button.added { background: #16a34a; color: #fff; }
+  .item button.other { background: #ca8a04; color: #fff; }
   .artistHead { margin: 14px 0 6px; color: #3b82f6; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; }
+  #total { margin-top: 10px; padding: 12px; background: #1c1c1c; border-radius: 8px; font-size: 17px; }
+  #total small { display: block; color: #9ca3af; font-size: 14px; margin-top: 4px; }
   #stage { position: fixed; inset: 0; background: #000; display: none; flex-direction: column; z-index: 10; }
   #stage.on { display: flex; }
   #stageTitle { padding: 12px 16px; font-size: 20px; color: #9ca3af; display: flex; justify-content: space-between; gap: 10px; }
@@ -40,12 +44,13 @@
 <header>
   <button id="tab-lib" class="active" onclick="showTab('lib')">Песни</button>
   <button id="tab-set" onclick="showTab('set')">Сет-лист</button>
-  <button id="tab-data" onclick="showTab('data')">Копия</button>
+  <button id="tab-data" onclick="showTab('data')">Экспорт файла</button>
 </header>
 
 <section id="lib" class="active">
   <input id="songTitle" placeholder="Название песни">
   <input id="songArtist" placeholder="Исполнитель">
+  <input id="songDur" placeholder="Длительность, например 3:45" inputmode="numeric">
   <textarea id="songText" placeholder="Текст песни"></textarea>
   <button class="btn" onclick="saveSong()">Сохранить песню</button>
   <button class="btn gray" onclick="clearForm()">Очистить</button>
@@ -59,11 +64,12 @@
   <button class="btn" onclick="startShow()">▶ Начать выступление</button>
   <h3 id="setTitle">Порядок в сете</h3>
   <div id="setList"></div>
+  <div id="total"></div>
 </section>
 
 <section id="data">
   <p>Сохрани копию песен в файл, а на другом устройстве загрузи её.</p>
-  <button class="btn" onclick="exportData()">Сохранить копию в файл</button>
+  <button class="btn" onclick="exportData()">Экспорт файла</button>
   <p></p>
   <input type="file" id="importFile" accept=".json" onchange="importData(event)">
 </section>
@@ -88,7 +94,8 @@
     data.sets = [data.set || [], [], []];
     delete data.set;
   }
-  if (data.cur === undefined) data.cur = 0;
+  if (!data.sets.length) data.sets = [[]];
+  if (data.cur === undefined || data.cur >= data.sets.length) data.cur = 0;
 
   var editId = null;
   var pos = 0;
@@ -106,16 +113,52 @@
 
   function chooseSet(i) { data.cur = i; persist(); render(); }
 
+  function addSet() {
+    if (data.sets.length >= 10) { alert('Больше десяти сетов нельзя'); return; }
+    data.sets.push([]);
+    data.cur = data.sets.length - 1;
+    persist(); render();
+  }
+
+  function removeSet() {
+    if (data.sets.length <= 1) { alert('Должен остаться хотя бы один сет'); return; }
+    var last = data.sets.length - 1;
+    if (data.sets[last].length && !confirm('Удалить Сет ' + (last + 1) + ' вместе с его списком песен? Сами песни останутся в библиотеке.')) return;
+    data.sets.pop();
+    if (data.cur > data.sets.length - 1) data.cur = data.sets.length - 1;
+    persist(); render();
+  }
+
+  // Длительность: "3:45" превращается в секунды, пустое поле значит «не указана»
+  function parseDur(t) {
+    t = String(t || '').trim();
+    if (!t) return 0;
+    var m = t.match(/^(\d+):(\d{1,2})$/);
+    if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    if (/^\d+$/.test(t)) return parseInt(t, 10) * 60;
+    return -1;
+  }
+  function fmtDur(sec) {
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    var ss = (s < 10 ? '0' : '') + s;
+    if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
+    return m + ':' + ss;
+  }
+
   function saveSong() {
     var title = document.getElementById('songTitle').value.trim();
     var artist = document.getElementById('songArtist').value.trim();
     var text = document.getElementById('songText').value;
+    var dur = parseDur(document.getElementById('songDur').value);
     if (!title) { alert('Введи название'); return; }
+    if (dur < 0) { alert('Длительность пиши так: 3:45'); return; }
     if (editId) {
       var s = data.songs.find(function(x) { return x.id === editId; });
-      s.title = title; s.artist = artist; s.text = text;
+      s.title = title; s.artist = artist; s.text = text; s.dur = dur;
     } else {
-      data.songs.push({ id: Date.now(), title: title, artist: artist, text: text });
+      data.songs.push({ id: Date.now(), title: title, artist: artist, text: text, dur: dur });
     }
     persist(); clearForm(); render();
   }
@@ -124,6 +167,7 @@
     editId = null;
     document.getElementById('songTitle').value = '';
     document.getElementById('songArtist').value = '';
+    document.getElementById('songDur').value = '';
     document.getElementById('songText').value = '';
   }
 
@@ -132,6 +176,7 @@
     editId = id;
     document.getElementById('songTitle').value = s.title;
     document.getElementById('songArtist').value = s.artist || '';
+    document.getElementById('songDur').value = s.dur ? fmtDur(s.dur) : '';
     document.getElementById('songText').value = s.text;
     window.scrollTo(0, 0);
   }
@@ -162,11 +207,22 @@
   function songById(id) { return data.songs.find(function(x) { return x.id === id; }); }
   function fullName(s) { return s.artist ? s.artist + ' — ' + s.title : s.title; }
 
+  // В каких ДРУГИХ сетах уже стоит песня: возвращает строку вида "1, 3" или пусто
+  function otherSets(id) {
+    var r = [];
+    for (var i = 0; i < data.sets.length; i++) {
+      if (i !== data.cur && data.sets[i].indexOf(id) >= 0) r.push(i + 1);
+    }
+    return r.join(', ');
+  }
+
   function setbarHtml() {
     var h = '';
     for (var i = 0; i < data.sets.length; i++) {
       h += '<button class="' + (i === data.cur ? 'active' : '') + '" onclick="chooseSet(' + i + ')">Сет ' + (i + 1) + '</button>';
     }
+    h += '<button class="pm" onclick="removeSet()">−</button>';
+    h += '<button class="pm" onclick="addSet()">+</button>';
     return h;
   }
 
@@ -193,24 +249,39 @@
         last = group;
       }
       var inSet = st.indexOf(s.id) >= 0;
-      html += '<div class="item"><span class="name">' + esc(s.title) + '</span>' +
-        '<button class="' + (inSet ? 'added' : '') + '" onclick="toggleInSet(' + s.id + ')">' + (inSet ? 'В сете ✓' : 'В сет') + '</button>' +
+      var oth = otherSets(s.id);
+      var cls = inSet ? 'added' : (oth ? 'other' : '');
+      var label = inSet ? 'В сете ✓' : (oth ? 'В сете ' + oth : 'В сет');
+      html += '<div class="item"><span class="name">' + esc(s.title) +
+        (s.dur ? '<small>' + fmtDur(s.dur) + '</small>' : '') + '</span>' +
+        '<button class="' + cls + '" onclick="toggleInSet(' + s.id + ')">' + label + '</button>' +
         '<button onclick="editSong(' + s.id + ')">Правка</button>' +
         '<button onclick="deleteSong(' + s.id + ')">✕</button></div>';
     });
     document.getElementById('songList').innerHTML = html || '<p>Песен пока нет.</p>';
 
     var sh = '';
+    var sum = 0, missing = 0;
     st.forEach(function(id, i) {
       var s = songById(id);
       if (!s) return;
+      if (s.dur) sum += s.dur; else missing++;
       sh += '<div class="item"><span class="name">' + (i + 1) + '. ' + esc(s.title) +
-        (s.artist ? '<small>' + esc(s.artist) + '</small>' : '') + '</span>' +
+        '<small>' + (s.artist ? esc(s.artist) : '') + (s.artist && s.dur ? ' · ' : '') + (s.dur ? fmtDur(s.dur) : '') + '</small></span>' +
         '<button onclick="moveInSet(' + i + ',-1)">↑</button>' +
         '<button onclick="moveInSet(' + i + ',1)">↓</button>' +
         '<button onclick="removeFromSet(' + i + ')">✕</button></div>';
     });
     document.getElementById('setList').innerHTML = sh || '<p>Этот сет пуст. Добавь песни кнопкой «В сет» на вкладке «Песни».</p>';
+
+    var tot = document.getElementById('total');
+    if (!st.length) {
+      tot.style.display = 'none';
+    } else {
+      tot.style.display = 'block';
+      tot.innerHTML = 'Примерное время сета: <b>' + fmtDur(sum) + '</b>' +
+        (missing ? '<small>Без длительности песен: ' + missing + ', они в сумму не вошли</small>' : '');
+    }
   }
 
   function esc(t) {
@@ -260,7 +331,8 @@
         var d = JSON.parse(r.result);
         if (!d.songs) throw 1;
         if (!d.sets) { d.sets = [d.set || [], [], []]; delete d.set; }
-        if (d.cur === undefined) d.cur = 0;
+        if (!d.sets.length) d.sets = [[]];
+        if (d.cur === undefined || d.cur >= d.sets.length) d.cur = 0;
         data = d; persist(); render(); alert('Готово');
       } catch (x) { alert('Файл не подходит'); }
     };
