@@ -110,6 +110,7 @@
   <div id="stageTitle"><span id="stageName"></span><span id="stageCount"></span></div>
   <div id="stageText"></div>
   <div id="stageBar">
+    <button class="small" id="playBtn" onclick="toggleScroll()">▶</button>
     <button class="small" onclick="fontStep(-2)">A−</button>
     <button class="small" onclick="fontStep(2)">A+</button>
     <button onclick="stageMove(-1)">◀ Назад</button>
@@ -362,10 +363,63 @@
     localStorage.setItem('setlistFont', fontSize);
     applyFont();
   }
-  function stopShow() { document.getElementById('stage').classList.remove('on'); }
+  // Автопрокрутка: текст едет вниз так, чтобы к концу песни дойти до конца текста.
+  // Если у песни нет длительности, автопрокрутки нет, листаешь сам.
+  var scrollTimer = null;
+  var scrolling = false;
+  var scrollStart = 0;
+  var scrollFrom = 0;
+  var scrollDur = 0;
+  var selfMove = false;
+
+  function setPlayIcon() {
+    document.getElementById('playBtn').textContent = scrolling ? '⏸' : '▶';
+  }
+
+  function stopScroll() {
+    scrolling = false;
+    if (scrollTimer) { cancelAnimationFrame(scrollTimer); scrollTimer = null; }
+    setPlayIcon();
+  }
+
+  function startScroll() {
+    var s = songById(curSet()[pos]);
+    var box = document.getElementById('stageText');
+    if (!s || !s.dur) { alert('У этой песни нет длительности, прокрутка недоступна'); return; }
+    var maxTop = box.scrollHeight - box.clientHeight;
+    if (maxTop <= 0) return;
+    scrollFrom = box.scrollTop;
+    scrollDur = s.dur * 1000 * (1 - scrollFrom / maxTop);
+    if (scrollDur < 1000) scrollDur = 1000;
+    scrollStart = performance.now();
+    scrolling = true;
+    setPlayIcon();
+    function tick(now) {
+      if (!scrolling) return;
+      var k = Math.min(1, (now - scrollStart) / scrollDur);
+      selfMove = true;
+      box.scrollTop = scrollFrom + (maxTop - scrollFrom) * k;
+      selfMove = false;
+      if (k < 1) scrollTimer = requestAnimationFrame(tick); else stopScroll();
+    }
+    scrollTimer = requestAnimationFrame(tick);
+  }
+
+  function toggleScroll() { if (scrolling) stopScroll(); else startScroll(); }
+
+  // Тронул текст пальцем: автопрокрутка встаёт на паузу, дальше листаешь сам
+  function bindManual() {
+    var box = document.getElementById('stageText');
+    ['touchstart', 'wheel', 'mousedown'].forEach(function(ev) {
+      box.addEventListener(ev, function() { if (scrolling) stopScroll(); }, { passive: true });
+    });
+  }
+
+  function stopShow() { stopScroll(); document.getElementById('stage').classList.remove('on'); }
   function stageMove(d) {
     var n = pos + d;
     if (n < 0 || n >= curSet().length) return;
+    stopScroll();
     pos = n; showStage();
   }
   function showStage() {
@@ -403,6 +457,7 @@
 
   render();
   fitSticky();
+  bindManual();
 </script>
 </body>
 </html>
