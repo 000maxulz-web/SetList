@@ -59,9 +59,14 @@
   #stage.on { display: flex; }
   #stageTitle { padding: 12px 16px; font-size: 20px; color: #9ca3af; display: flex; justify-content: space-between; gap: 10px; }
   #stageText { flex: 1; overflow-y: auto; padding: 8px 16px; font-size: 24px; line-height: 1.4; white-space: pre-wrap; }
-  #stageBar { display: flex; gap: 8px; padding: 10px; }
-  #stageBar button { flex: 1; padding: 22px 0; font-size: 22px; border: 0; border-radius: 10px; background: #333; color: #fff; }
-  #stageBar button.small { flex: 0 0 64px; padding: 22px 0; font-size: 20px; }
+  #modeBar { display: flex; gap: 8px; padding: 0 10px 8px; align-items: center; }
+  #modeBar button { padding: 12px 10px; font-size: 16px; border: 0; border-radius: 10px; background: #333; color: #fff; }
+  #modeBar button.on { background: #3b82f6; }
+  #modeBar #speedBox { display: none; flex: 1; gap: 8px; align-items: center; justify-content: flex-end; color: #9ca3af; font-size: 15px; }
+  #modeBar #speedBox.show { display: flex; }
+  #stageBar { display: flex; gap: 6px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); width: 100%; }
+  #stageBar button { flex: 1 1 0; min-width: 0; padding: 20px 0; font-size: 20px; border: 0; border-radius: 10px; background: #333; color: #fff; }
+  #stageBar button.small { flex: 0 0 auto; width: 46px; padding: 20px 0; font-size: 18px; }
   #stageBar button.next { background: #3b82f6; flex: 2; }
 </style>
 </head>
@@ -115,6 +120,15 @@
 <div id="stage">
   <div id="stageTitle"><span id="stageName"></span><span id="stageCount"></span></div>
   <div id="stageText"></div>
+  <div id="modeBar">
+    <button id="modeSpeed" onclick="setMode('speed')">Скорость</button>
+    <button id="modeMarks" onclick="setMode('marks')">По меткам</button>
+    <span id="speedBox">
+      <button onclick="speedStep(-1)">Медленнее</button>
+      <span id="speedVal"></span>
+      <button onclick="speedStep(1)">Быстрее</button>
+    </span>
+  </div>
   <div id="stageBar">
     <button class="small" id="playBtn" onclick="toggleScroll()">▶</button>
     <button class="small" onclick="fontStep(-2)">A−</button>
@@ -404,6 +418,28 @@
   // Автопрокрутка: текст едет вниз так, чтобы к концу песни дойти до конца текста.
   // Если у песни нет длительности, автопрокрутки нет, листаешь сам.
   var partEls = [];
+  // Режим прокрутки: 'speed' (ровная скорость, меняешь кнопками) или 'marks' (по меткам частей)
+  var scrollMode = localStorage.getItem('setlistMode') || 'marks';
+  // Скорость в строках текста за секунду: от 0.2 до 3, шаг 0.1
+  var scrollSpeed = parseFloat(localStorage.getItem('setlistSpeed') || '0.5');
+
+  function setMode(m) {
+    scrollMode = m;
+    localStorage.setItem('setlistMode', m);
+    if (scrolling) stopScroll();
+    paintMode();
+  }
+  function speedStep(d) {
+    scrollSpeed = Math.max(0.2, Math.min(3, Math.round((scrollSpeed + d * 0.1) * 10) / 10));
+    localStorage.setItem('setlistSpeed', scrollSpeed);
+    paintMode();
+  }
+  function paintMode() {
+    document.getElementById('modeSpeed').classList.toggle('on', scrollMode === 'speed');
+    document.getElementById('modeMarks').classList.toggle('on', scrollMode === 'marks');
+    document.getElementById('speedBox').classList.toggle('show', scrollMode === 'speed');
+    document.getElementById('speedVal').textContent = scrollSpeed.toFixed(1) + 'x';
+  }
   var scrollTimer = null;
   var scrolling = false;
   var scrollStart = 0;
@@ -424,9 +460,32 @@
   function startScroll() {
     var s = songById(curSet()[pos]);
     var box = document.getElementById('stageText');
-    if (!s || !s.dur) { alert('У этой песни нет длительности, прокрутка недоступна'); return; }
+    if (!s) return;
     var maxTop = box.scrollHeight - box.clientHeight;
     if (maxTop <= 0) return;
+
+    // Режим «Скорость»: ровная прокрутка, не зависит от длительности и меток
+    if (scrollMode === 'speed') {
+      var lineH = parseFloat(getComputedStyle(box).lineHeight) || 34;
+      var pxPerSec = scrollSpeed * lineH;
+      var lastNow = performance.now();
+      scrolling = true;
+      setPlayIcon();
+      function tickSpeed(now) {
+        if (!scrolling) return;
+        var dt = (now - lastNow) / 1000;
+        lastNow = now;
+        selfMove = true;
+        box.scrollTop = box.scrollTop + pxPerSec * dt;
+        selfMove = false;
+        if (box.scrollTop < maxTop - 1) scrollTimer = requestAnimationFrame(tickSpeed); else stopScroll();
+      }
+      scrollTimer = requestAnimationFrame(tickSpeed);
+      return;
+    }
+
+    // Режим «По меткам»: нужна длительность песни
+    if (!s.dur) { alert('У этой песни нет длительности, режим по меткам недоступен'); return; }
 
     // Есть метки частей: едем строго по ним. Нет меток: равномерно по длительности.
     var marks = (s.marks || []).slice(0, partEls.length);
@@ -437,7 +496,8 @@
     // Где должен стоять текст в момент t (секунды от начала песни)
     function targetAt(t) {
       if (!useMarks) return maxTop * Math.min(1, t / s.dur);
-      var tops = partEls.map(function(el) { return Math.min(maxTop, el.offsetTop - partEls[0].offsetTop); });
+      var base = partEls[0].offsetTop;
+      var tops = partEls.map(function(el) { return Math.min(maxTop, el.offsetTop - base); });
       var ts = marks.slice();
       ts[0] = ts[0] || 0;
       var last = tops.length - 1;
@@ -502,6 +562,10 @@
     var stx = document.getElementById('stageText');
     stx.innerHTML = '';
     partEls = [];
+    // Пустое место сверху: текст начинается чуть выше середины окна, а не у самого верха
+    var padTop = document.createElement('div');
+    padTop.style.height = Math.round(stx.clientHeight * 0.4) + 'px';
+    stx.appendChild(padTop);
     if (s) {
       splitParts(s.text).forEach(function(p, i) {
         var d = document.createElement('div');
@@ -512,6 +576,10 @@
         partEls.push(d);
       });
     }
+    // Пустое место снизу, чтобы последний куплет тоже мог доехать до уровня начала
+    var padBot = document.createElement('div');
+    padBot.style.height = Math.round(stx.clientHeight * 0.6) + 'px';
+    stx.appendChild(padBot);
     stx.scrollTop = 0;
   }
 
@@ -543,6 +611,7 @@
   render();
   fitSticky();
   bindManual();
+  paintMode();
 </script>
 </body>
 </html>
