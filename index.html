@@ -18,7 +18,9 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Arial, sans-serif; background: var(--bg); color: var(--text); padding-top: env(safe-area-inset-top); }
-  header { display: flex; gap: 2px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header { display: flex; gap: 2px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+  #tabs { position: sticky; top: 0; z-index: 6; }
+  section { scroll-margin-top: 0; }
   header button { flex: 1; padding: 9px 4px; font-size: 15px; font-weight: 500; border: 0; border-radius: 9px; background: transparent; color: var(--sub); }
   header button.active { background: var(--fill); color: var(--blue); }
   section { display: none; padding: 16px; }
@@ -33,7 +35,10 @@
   #formHead { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 8px; background: var(--card); border-radius: 12px; font-size: 17px; font-weight: 600; color: var(--blue); cursor: pointer; }
   #formBody { display: none; }
   #formBody.open { display: block; }
-  .setbar { display: flex; gap: 6px; padding: 8px 0; margin-bottom: 8px; position: sticky; top: 53px; z-index: 4; background: var(--bg); }
+  .stickyBox { position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 6px 0 2px; margin-bottom: 6px; }
+  .stickyBox h3 { margin: 0 0 8px; }
+  .stickyBox .hint { margin: 0 0 6px; }
+  .setbar { display: flex; gap: 6px; margin-bottom: 8px; }
   .setbar button { flex: 1; padding: 11px 4px; font-size: 16px; font-weight: 500; border: 0; border-radius: 10px; background: var(--card); color: var(--text); }
   .setbar button.active { background: var(--blue); color: #fff; }
   .setbar button.pm { flex: 0 0 46px; font-size: 22px; background: var(--fill); color: var(--blue); }
@@ -58,16 +63,18 @@
 </head>
 <body>
 
-<header>
+<header id="tabs">
   <button id="tab-lib" class="active" onclick="showTab('lib')">Песни</button>
   <button id="tab-set" onclick="showTab('set')">Сет-лист</button>
   <button id="tab-data" onclick="showTab('data')">Экспорт-импорт</button>
 </header>
 
 <section id="lib" class="active">
-  <h3>Добавить песни в сет</h3>
-  <div class="setbar" id="setbarLib"></div>
-  <p class="hint">Выбери песню из библиотеки</p>
+  <div class="stickyBox">
+    <h3>Добавить песни в сет</h3>
+    <div class="setbar" id="setbarLib"></div>
+    <p class="hint">Выбери песню из библиотеки</p>
+  </div>
   <hr class="divider">
   <div id="formHead" onclick="toggleForm()"><span id="formTitle">Добавить новую песню</span><span id="formArrow">▼</span></div>
   <div id="formBody">
@@ -84,7 +91,9 @@
 </section>
 
 <section id="set">
-  <div class="setbar" id="setbarSet"></div>
+  <div class="stickyBox">
+    <div class="setbar" id="setbarSet"></div>
+  </div>
   <button class="btn" onclick="startShow()">▶ Начать выступление</button>
   <h3 id="setTitle">Порядок в сете</h3>
   <div id="setList"></div>
