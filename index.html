@@ -34,6 +34,11 @@
   #formHead { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 8px; background: var(--card); border-radius: 12px; font-size: 17px; font-weight: 600; color: var(--blue); cursor: pointer; }
   #formBody { display: none; }
   #formBody.open { display: block; }
+  #partsBox { margin-bottom: 8px; }
+  #partsBox .partsHead { font-size: 13px; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0; }
+  .partRow { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+  .partRow .pname { flex: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .partRow input { width: 84px; margin: 0; padding: 8px; text-align: center; font-size: 16px; background: var(--fill); }
   .stickyBox { position: sticky; top: var(--tabsH, 54px); z-index: 4; background: var(--bg); padding: 6px 0 2px; margin-bottom: 6px; }
   .stickyBox h3 { margin: 0 0 8px; }
   .stickyBox .hint { margin: 0 0 6px; }
@@ -80,7 +85,8 @@
     <input id="songTitle" placeholder="Название песни">
     <input id="songArtist" placeholder="Исполнитель">
     <input id="songDur" placeholder="Длительность: набери цифры, например 345" inputmode="numeric" oninput="maskDur(this)">
-    <textarea id="songText" placeholder="Текст песни"></textarea>
+    <textarea id="songText" placeholder="Текст песни. Куплеты и припевы раздели пустой строкой" oninput="renderParts()"></textarea>
+    <div id="partsBox"></div>
     <button class="btn" onclick="saveSong()">Сохранить песню</button>
     <button class="btn gray" onclick="clearForm()">Очистить</button>
   </div>
@@ -189,6 +195,33 @@
     el.value = parseInt(mins, 10) + ':' + secs;
   }
 
+  // Части песни: текст делится по пустым строкам на куплеты и припевы.
+  // У каждой части своя метка начала (минуты и секунды от начала песни).
+  var partMarks = [];
+
+  function splitParts(text) {
+    return String(text || '').split(/\n\s*\n/).map(function(p) { return p.replace(/^\s+|\s+$/g, ''); }).filter(function(p) { return p.length > 0; });
+  }
+
+  function renderParts() {
+    var parts = splitParts(document.getElementById('songText').value);
+    var box = document.getElementById('partsBox');
+    if (parts.length < 2) { box.innerHTML = ''; return; }
+    var h = '<div class="partsHead">Метки начала частей</div>';
+    for (var i = 0; i < parts.length; i++) {
+      var first = parts[i].split('\n')[0];
+      var val = partMarks[i] ? fmtDur(partMarks[i]) : '';
+      h += '<div class="partRow"><span class="pname">' + (i + 1) + '. ' + esc(first) + '</span>' +
+        '<input inputmode="numeric" placeholder="0:00" value="' + val + '" data-i="' + i + '" oninput="maskDur(this); readMark(this)"></div>';
+    }
+    box.innerHTML = h;
+  }
+
+  function readMark(el) {
+    var v = parseDur(el.value);
+    partMarks[parseInt(el.getAttribute('data-i'), 10)] = v > 0 ? v : 0;
+  }
+
   // Длительность: "3:45" превращается в секунды, пустое поле значит «не указана»
   function parseDur(t) {
     t = String(t || '').trim();
@@ -212,13 +245,14 @@
     var artist = document.getElementById('songArtist').value.trim();
     var text = document.getElementById('songText').value;
     var dur = parseDur(document.getElementById('songDur').value);
+    var marks = partMarks.slice(0, splitParts(text).length);
     if (!title) { alert('Введи название'); return; }
     if (dur < 0) { alert('Длительность пиши так: 3:45'); return; }
     if (editId) {
       var s = data.songs.find(function(x) { return x.id === editId; });
-      s.title = title; s.artist = artist; s.text = text; s.dur = dur;
+      s.title = title; s.artist = artist; s.text = text; s.dur = dur; s.marks = marks;
     } else {
-      data.songs.push({ id: Date.now(), title: title, artist: artist, text: text, dur: dur });
+      data.songs.push({ id: Date.now(), title: title, artist: artist, text: text, dur: dur, marks: marks });
     }
     persist(); clearForm(); setForm(false); render();
   }
@@ -230,6 +264,8 @@
     document.getElementById('songArtist').value = '';
     document.getElementById('songDur').value = '';
     document.getElementById('songText').value = '';
+    partMarks = [];
+    renderParts();
   }
 
   function editSong(id) {
@@ -240,6 +276,8 @@
     document.getElementById('songArtist').value = s.artist || '';
     document.getElementById('songDur').value = s.dur ? fmtDur(s.dur) : '';
     document.getElementById('songText').value = s.text;
+    partMarks = (s.marks || []).slice();
+    renderParts();
     setForm(true);
     window.scrollTo(0, 0);
   }
@@ -365,6 +403,7 @@
   }
   // Автопрокрутка: текст едет вниз так, чтобы к концу песни дойти до конца текста.
   // Если у песни нет длительности, автопрокрутки нет, листаешь сам.
+  var partEls = [];
   var scrollTimer = null;
   var scrolling = false;
   var scrollStart = 0;
@@ -388,19 +427,53 @@
     if (!s || !s.dur) { alert('У этой песни нет длительности, прокрутка недоступна'); return; }
     var maxTop = box.scrollHeight - box.clientHeight;
     if (maxTop <= 0) return;
-    scrollFrom = box.scrollTop;
-    scrollDur = s.dur * 1000 * (1 - scrollFrom / maxTop);
-    if (scrollDur < 1000) scrollDur = 1000;
-    scrollStart = performance.now();
+
+    // Есть метки частей: едем строго по ним. Нет меток: равномерно по длительности.
+    var marks = (s.marks || []).slice(0, partEls.length);
+    var useMarks = marks.length >= 2 && marks.some(function(m) { return m > 0; });
+    var startOffset = performance.now();
+    var fromTop = box.scrollTop;
+
+    // Где должен стоять текст в момент t (секунды от начала песни)
+    function targetAt(t) {
+      if (!useMarks) return maxTop * Math.min(1, t / s.dur);
+      var tops = partEls.map(function(el) { return Math.min(maxTop, el.offsetTop - partEls[0].offsetTop); });
+      var ts = marks.slice();
+      ts[0] = ts[0] || 0;
+      var last = tops.length - 1;
+      if (t <= ts[0]) return 0;
+      for (var i = 0; i < last; i++) {
+        var a = ts[i], b = (ts[i + 1] > a) ? ts[i + 1] : s.dur;
+        if (t < b) {
+          var k = (t - a) / (b - a);
+          return tops[i] + (tops[i + 1] - tops[i]) * k;
+        }
+      }
+      var tailFrom = ts[last];
+      var tailLen = Math.max(1, s.dur - tailFrom);
+      return tops[last] + (maxTop - tops[last]) * Math.min(1, Math.max(0, (t - tailFrom) / tailLen));
+    }
+
+    // Если уже промотал вручную, подстраиваемся под ближайшее время: ищем t, где цель равна текущему положению
+    var t0 = 0;
+    if (fromTop > 0) {
+      var lo = 0, hi = s.dur;
+      for (var n = 0; n < 40; n++) {
+        var mid = (lo + hi) / 2;
+        if (targetAt(mid) < fromTop) lo = mid; else hi = mid;
+      }
+      t0 = (lo + hi) / 2;
+    }
+
     scrolling = true;
     setPlayIcon();
     function tick(now) {
       if (!scrolling) return;
-      var k = Math.min(1, (now - scrollStart) / scrollDur);
+      var t = t0 + (now - startOffset) / 1000;
       selfMove = true;
-      box.scrollTop = scrollFrom + (maxTop - scrollFrom) * k;
+      box.scrollTop = targetAt(t);
       selfMove = false;
-      if (k < 1) scrollTimer = requestAnimationFrame(tick); else stopScroll();
+      if (t < s.dur) scrollTimer = requestAnimationFrame(tick); else stopScroll();
     }
     scrollTimer = requestAnimationFrame(tick);
   }
@@ -426,8 +499,20 @@
     var s = songById(curSet()[pos]);
     document.getElementById('stageName').textContent = s ? fullName(s) : '';
     document.getElementById('stageCount').textContent = 'Сет ' + (data.cur + 1) + ' · ' + (pos + 1) + ' / ' + curSet().length;
-    document.getElementById('stageText').textContent = s ? s.text : '';
-    document.getElementById('stageText').scrollTop = 0;
+    var stx = document.getElementById('stageText');
+    stx.innerHTML = '';
+    partEls = [];
+    if (s) {
+      splitParts(s.text).forEach(function(p, i) {
+        var d = document.createElement('div');
+        d.textContent = p;
+        d.style.whiteSpace = 'pre-wrap';
+        d.style.marginBottom = '1.2em';
+        stx.appendChild(d);
+        partEls.push(d);
+      });
+    }
+    stx.scrollTop = 0;
   }
 
   function exportData() {
