@@ -20,7 +20,6 @@
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Arial, sans-serif; background: var(--bg); color: var(--text); padding-top: env(safe-area-inset-top); }
   header { display: flex; gap: 2px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
   #tabs { position: sticky; top: 0; z-index: 6; }
-  section { scroll-margin-top: 0; }
   header button { flex: 1; padding: 9px 4px; font-size: 15px; font-weight: 500; border: 0; border-radius: 9px; background: transparent; color: var(--sub); }
   header button.active { background: var(--fill); color: var(--blue); }
   section { display: none; padding: 16px; }
@@ -35,7 +34,7 @@
   #formHead { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 8px; background: var(--card); border-radius: 12px; font-size: 17px; font-weight: 600; color: var(--blue); cursor: pointer; }
   #formBody { display: none; }
   #formBody.open { display: block; }
-  .stickyBox { position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 6px 0 2px; margin-bottom: 6px; }
+  .stickyBox { position: sticky; top: var(--tabsH, 54px); z-index: 4; background: var(--bg); padding: 6px 0 2px; margin-bottom: 6px; }
   .stickyBox h3 { margin: 0 0 8px; }
   .stickyBox .hint { margin: 0 0 6px; }
   .setbar { display: flex; gap: 6px; margin-bottom: 8px; }
@@ -132,6 +131,13 @@
 
   var editId = null;
   var pos = 0;
+
+  // Закреплённый блок с сетами держится ровно под верхним меню: меряем высоту меню
+  function fitSticky() {
+    var h = document.getElementById('tabs').offsetHeight;
+    document.documentElement.style.setProperty('--tabsH', h + 'px');
+  }
+  window.addEventListener('resize', fitSticky);
 
   function persist() { localStorage.setItem('setlistData', JSON.stringify(data)); }
   function curSet() { return data.sets[data.cur]; }
@@ -384,6 +390,7 @@
   }
 
   render();
+  fitSticky();
 </script>
 </body>
 </html>
