@@ -106,6 +106,17 @@
   .author a { color: var(--blue); text-decoration: none; }
   /* Экран выступления всегда чёрный, поэтому текст всегда белый, при любой теме телефона */
   #stage { color: #fff; }
+  .insBar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .insBar button { height: 40px; padding: 0 12px; font-size: 15px; font-family: inherit; border: 0; border-radius: 10px; background: var(--fill); color: var(--blue); }
+  .insBar button.chord { background: var(--blue); color: #fff; font-weight: 600; }
+  /* Названия частей {Припев} и аккорды [Am] */
+  .part { display: inline-block; font-size: 0.75em; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #60a5fa; }
+  .hasCh { line-height: 2.2; }
+  .ch { position: relative; }
+  .ch i { position: absolute; left: 0; bottom: 0.95em; font-size: 0.75em; line-height: 1; font-style: normal; font-weight: 700; color: #fbbf24; white-space: nowrap; }
+  .chOnly { color: #fbbf24; font-weight: 700; }
+  #stage.noChords .ch, #stage.noChords .chOnly { display: none; }
+  #stage.noChords .hasCh { line-height: inherit; }
 </style>
 </head>
 <body>
@@ -140,7 +151,15 @@
       <label><input type="radio" name="gender" value="f"> жен</label>
     </div>
     <input id="songDur" placeholder="Длительность: набери цифры, например 345" inputmode="numeric" oninput="maskDur(this)">
-    <textarea id="songText" placeholder="Текст песни. Куплеты и припевы раздели пустой строкой" oninput="renderParts()"></textarea>
+    <textarea id="songText" placeholder="Текст песни. Части раздели пустой строкой. Название части: {Припев}, аккорд: [Am]" oninput="renderParts()"></textarea>
+    <div class="insBar" onmousedown="event.preventDefault()">
+      <button class="chord" onclick="insertChord()">[ ] Аккорд</button>
+      <button onclick="insertPart('Куплет')">{Куплет}</button>
+      <button onclick="insertPart('Припев')">{Припев}</button>
+      <button onclick="insertPart('Бридж')">{Бридж}</button>
+      <button onclick="insertPart('Вступление')">{Вступление}</button>
+      <button onclick="insertPart('Проигрыш')">{Проигрыш}</button>
+    </div>
     <div id="partsBox"></div>
     <button class="btn gray" id="backBtn" onclick="cancelEdit()">← Назад</button>
     <button class="btn" id="saveBtn" onclick="saveSong()">Сохранить песню</button>
@@ -180,6 +199,7 @@
   <div id="modeBar">
     <button id="modeSpeed" onclick="setMode('speed')">Авто</button>
     <button id="modeMarks" onclick="setMode('marks')">По меткам</button>
+    <button id="chordsBtn" onclick="toggleChords()">Аккорды</button>
   </div>
   <div id="speedBar">
     <button class="pm" onclick="speedStep(-1)">−</button>
@@ -281,7 +301,7 @@
     if (parts.length < 2) { box.innerHTML = ''; return; }
     var h = '<div class="partsHead">Метки начала частей</div>';
     for (var i = 0; i < parts.length; i++) {
-      var first = parts[i].split('\n')[0];
+      var first = parts[i].split('\n')[0].replace(/\[[^\]]*\]/g, '').replace(/[{}]/g, '');
       var val = partMarks[i] ? fmtDur(partMarks[i]) : '';
       h += '<div class="partRow"><span class="pname">' + (i + 1) + '. ' + esc(first) + '</span>' +
         '<input inputmode="numeric" placeholder="0:00" value="' + val + '" data-i="' + i + '" oninput="maskDur(this); readMark(this)"></div>';
@@ -501,7 +521,52 @@
     return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  // Вставляет текст туда, где стоит курсор, и ставит курсор на нужное место
+  function insertAtCursor(str, cursorShift) {
+    var t = document.getElementById('songText');
+    var a = t.selectionStart, b = t.selectionEnd;
+    t.value = t.value.slice(0, a) + str + t.value.slice(b);
+    t.focus();
+    t.setSelectionRange(a + cursorShift, a + cursorShift);
+    renderParts();
+  }
+  // Курсор встаёт внутрь скобок, чтобы сразу набрать аккорд
+  function insertChord() { insertAtCursor('[]', 1); }
+  // Название части всегда с новой строки
+  function insertPart(name) {
+    var t = document.getElementById('songText');
+    var before = t.value.slice(0, t.selectionStart);
+    var str = (before && before.slice(-1) !== '\n' ? '\n' : '') + '{' + name + '}\n';
+    insertAtCursor(str, str.length);
+  }
+
+  // Превращает {Припев} в заголовок, а [Am] в аккорд над словом
+  function formatPart(p) {
+    return p.split('\n').map(function(line) {
+      var hasChords = /\[[^\]]+\]/.test(line);
+      var rest = line.replace(/\[[^\]]*\]|\{[^}]*\}/g, '').trim();
+      var h = esc(line).replace(/\{([^}]*)\}/g, '<span class="part">$1</span>');
+      // Строка из одних аккордов (вступление, проигрыш) пишется в ряд
+      if (hasChords && !rest) return '<div>' + h.replace(/\[([^\]]+)\]/g, '<span class="chOnly">$1 </span>') + '</div>';
+      h = h.replace(/\[([^\]]+)\]/g, '<span class="ch"><i>$1</i></span>');
+      return '<div' + (hasChords ? ' class="hasCh"' : '') + '>' + h + '</div>';
+    }).join('');
+  }
+
+  var showChords = localStorage.getItem('setlistChords') !== 'off';
+  function paintChords() {
+    document.getElementById('stage').classList.toggle('noChords', !showChords);
+    document.getElementById('chordsBtn').classList.toggle('on', showChords);
+  }
+  function toggleChords() {
+    stopScroll();
+    showChords = !showChords;
+    localStorage.setItem('setlistChords', showChords ? 'on' : 'off');
+    paintChords();
+  }
+
   function startShow() {
+    paintChords();
     if (!curSet().length) { alert('Этот сет пуст'); return; }
     // Сначала показываем экран, чтобы отступы считались от его настоящей высоты
     document.getElementById('stage').classList.add('on');
@@ -678,7 +743,7 @@
     if (s) {
       splitParts(s.text).forEach(function(p, i) {
         var d = document.createElement('div');
-        d.textContent = p;
+        d.innerHTML = formatPart(p);
         d.style.whiteSpace = 'pre-wrap';
         d.style.marginBottom = '1.2em';
         stx.appendChild(d);
