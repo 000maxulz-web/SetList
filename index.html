@@ -100,6 +100,10 @@
   .stickyBox.formOpen #libHead { display: none; }
   #backBtn, #formBody.editing #clearBtn { display: none; }
   #formBody.editing #backBtn { display: inline-block; }
+  .author { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); text-align: center; font-size: 13px; line-height: 1.8; }
+  .author span { display: block; color: var(--sub); font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; }
+  .author b { display: block; font-weight: 600; }
+  .author a { color: var(--blue); text-decoration: none; }
 </style>
 </head>
 <body>
@@ -160,6 +164,11 @@
   <button class="bigBtn" onclick="pickFile('replace')"><span>📥</span><b>Импорт<small>Заменить всё песнями из файла</small></b></button>
   <button class="bigBtn" onclick="pickFile('merge')"><span>➕</span><b>Дополнить<small>Добавить только новые песни из файла</small></b></button>
   <input type="file" id="importFile" accept=".json,application/json" onchange="importData(event)" style="display:none">
+  <div class="author">
+    <span>Автор</span>
+    <b>Ветренко Максим</b>
+    <a href="mailto:000maxulz@gmail.com">✉️ 000maxulz@gmail.com</a>
+  </div>
 </section>
 
 <div id="stage">
@@ -757,6 +766,8 @@
   fitSticky();
   bindManual();
   paintMode();
+  // Только вертикальный экран. Работает на Android в установленном приложении, айфон этого не разрешает
+  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(function() {});
 </script>
 </body>
 </html>
