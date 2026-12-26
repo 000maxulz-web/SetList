@@ -94,9 +94,10 @@
 
 <section id="lib" class="active">
   <div class="stickyBox">
-    <h3>Добавить песни в сет</h3>
+    <h3>Выбор сета</h3>
     <div class="setbar" id="setbarLib"></div>
     <p class="hint">Выбери песню из библиотеки</p>
+    <p class="hint" id="selCount"></p>
   </div>
   <hr class="divider">
   <div id="formHead" onclick="toggleForm()"><span id="formTitle">Добавить новую песню</span><span id="formArrow">▼</span></div>
@@ -110,7 +111,7 @@
     <button class="btn gray" onclick="clearForm()">Очистить</button>
   </div>
   <hr class="divider">
-  <h3>Библиотека</h3>
+  <h3>Библиотека песен · <span id="libCount">0</span></h3>
   <div id="songList"></div>
 </section>
 
@@ -362,6 +363,8 @@
     document.getElementById('setTitle').textContent = 'Порядок в сете ' + (data.cur + 1);
 
     var st = curSet();
+    document.getElementById('libCount').textContent = data.songs.length;
+    document.getElementById('selCount').textContent = 'Выбрано: ' + st.filter(songById).length;
     var sorted = data.songs.slice().sort(function(a, b) {
       var aa = (a.artist || '').toLowerCase(), ba = (b.artist || '').toLowerCase();
       if (aa === '' && ba !== '') return 1;
