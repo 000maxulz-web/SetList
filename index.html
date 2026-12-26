@@ -90,6 +90,14 @@
   .bigBtn span { font-size: 34px; }
   .bigBtn b { font-size: 20px; }
   .bigBtn small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--sub); }
+  #lib .stickyBox .hint { margin-bottom: 3px; }
+  #formHead { padding: 9px 12px; margin: 6px 0 8px; font-size: 16px; }
+  #libHead h3 { margin: 0 0 6px; }
+  #libHead .setbar { margin-bottom: 4px; }
+  #libHead .setbar button { padding: 6px 4px; font-size: 14px; }
+  /* Пока форма открыта, верхний блок не закреплён, чтобы форме хватало места */
+  .stickyBox.formOpen { position: static; }
+  .stickyBox.formOpen #libHead { display: none; }
 </style>
 </head>
 <body>
@@ -106,9 +114,16 @@
     <div class="setbar" id="setbarLib"></div>
     <p class="hint">Выбери песню из библиотеки</p>
     <p class="hint" id="selCount"></p>
+    <div id="formHead" onclick="toggleForm()"><span id="formTitle">Добавить новую песню</span><span id="formArrow">▼</span></div>
+    <div id="libHead">
+      <h3>Библиотека песен · <span id="libCount">0</span></h3>
+      <div class="setbar">
+        <button id="filter-all" onclick="setFilter('all')">Все</button>
+        <button id="filter-m" onclick="setFilter('m')">Мужские</button>
+        <button id="filter-f" onclick="setFilter('f')">Женские</button>
+      </div>
+    </div>
   </div>
-  <hr class="divider">
-  <div id="formHead" onclick="toggleForm()"><span id="formTitle">Добавить новую песню</span><span id="formArrow">▼</span></div>
   <div id="formBody">
     <input id="songTitle" placeholder="Название песни">
     <input id="songArtist" placeholder="Исполнитель">
@@ -122,13 +137,7 @@
     <button class="btn" onclick="saveSong()">Сохранить песню</button>
     <button class="btn gray" onclick="clearForm()">Очистить</button>
   </div>
-  <hr class="divider">
-  <h3>Библиотека песен · <span id="libCount">0</span></h3>
-  <div class="setbar">
-    <button id="filter-all" onclick="setFilter('all')">Все</button>
-    <button id="filter-m" onclick="setFilter('m')">Мужские</button>
-    <button id="filter-f" onclick="setFilter('f')">Женские</button>
-  </div>
+  
   <div id="songList"></div>
 </section>
 
@@ -206,6 +215,8 @@
 
   function setForm(open) {
     document.getElementById('formBody').classList.toggle('open', open);
+    document.querySelector('#lib .stickyBox').classList.toggle('formOpen', open);
+    if (open) window.scrollTo(0, 0);
     document.getElementById('formArrow').textContent = open ? '▲' : '▼';
   }
   function toggleForm() {
