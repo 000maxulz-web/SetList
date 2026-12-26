@@ -478,19 +478,22 @@
 
     // Режим «Скорость»: ровная прокрутка, не зависит от длительности и меток
     if (scrollMode === 'speed') {
-      var lineH = parseFloat(getComputedStyle(box).lineHeight) || 34;
+      var lineH = parseFloat(getComputedStyle(box).lineHeight) || (fontSize * 1.4);
       var pxPerSec = scrollSpeed * lineH;
-      var lastNow = performance.now();
+      var lastNow = null;
+      var exactTop = box.scrollTop;
       scrolling = true;
       setPlayIcon();
       function tickSpeed(now) {
         if (!scrolling) return;
-        var dt = (now - lastNow) / 1000;
+        if (lastNow === null) lastNow = now;
+        var dt = Math.min(0.1, (now - lastNow) / 1000);
         lastNow = now;
+        exactTop = exactTop + pxPerSec * dt;
         selfMove = true;
-        box.scrollTop = box.scrollTop + pxPerSec * dt;
+        box.scrollTop = exactTop;
         selfMove = false;
-        if (box.scrollTop < maxTop - 1) scrollTimer = requestAnimationFrame(tickSpeed); else stopScroll();
+        if (exactTop < maxTop - 1) scrollTimer = requestAnimationFrame(tickSpeed); else stopScroll();
       }
       scrollTimer = requestAnimationFrame(tickSpeed);
       return;
