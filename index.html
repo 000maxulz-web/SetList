@@ -437,10 +437,10 @@
   var scrollMode = localStorage.getItem('setlistMode') || 'marks';
   // Четыре ступени скорости: строк текста в секунду
   var SPEEDS = [
+    { name: 'Очень медленно', v: 0.12 },
     { name: 'Медленно', v: 0.25 },
-    { name: 'Средне', v: 0.5 },
-    { name: 'Быстро', v: 0.9 },
-    { name: 'Очень быстро', v: 1.5 }
+    { name: 'Средне', v: 0.45 },
+    { name: 'Быстро', v: 0.75 }
   ];
   var speedIdx = parseInt(localStorage.getItem('setlistSpeedIdx') || '1', 10);
   if (!(speedIdx >= 0 && speedIdx < SPEEDS.length)) speedIdx = 1;
@@ -603,7 +603,7 @@
     }
     // Пустое место снизу, чтобы последний куплет тоже мог доехать до уровня начала
     var padBot = document.createElement('div');
-    padBot.style.height = Math.round(stx.clientHeight * 0.3) + 'px';
+    padBot.style.height = Math.round(stx.clientHeight * 0.15) + 'px';
     stx.appendChild(padBot);
     stx.scrollTop = 0;
   }
