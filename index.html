@@ -61,12 +61,12 @@
   #stageText { flex: 1; overflow-y: auto; padding: 8px 16px; font-size: 24px; line-height: 1.4; white-space: pre-wrap; }
   #modeBar { display: flex; gap: 6px; padding: 8px 10px 0; align-items: center; width: 100%; }
   #modeBar button { flex: 1 1 0; min-width: 0; padding: 16px 4px; font-size: 16px; border: 0; border-radius: 10px; background: #333; color: #fff; }
-  #modeBar button.play { flex: 0 0 auto; width: 56px; font-size: 22px; background: #16a34a; }
+  #speedBar button.play { flex: 3 1 0; font-size: 26px; padding: 14px 4px; background: #16a34a; }
+  #speedBar button.pm { flex: 1 1 0; font-size: 28px; }
   #modeBar button.on { background: #3b82f6; }
-  #speedBar { display: none; gap: 6px; padding: 6px 10px 0; align-items: center; width: 100%; color: #9ca3af; font-size: 16px; }
-  #speedBar.show { display: flex; }
+  #speedBar { display: flex; gap: 6px; padding: 6px 10px 0; align-items: center; width: 100%; color: #9ca3af; font-size: 16px; }
   #speedBar button { flex: 1 1 0; min-width: 0; padding: 14px 4px; font-size: 16px; border: 0; border-radius: 10px; background: #333; color: #fff; }
-  #speedBar #speedVal { flex: 1.2 1 0; text-align: center; color: #fff; }
+  #speedBar.hideSpeed button.pm { display: none; }
   #stageBar { display: flex; gap: 6px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); width: 100%; }
   #stageBar button { flex: 1 1 0; min-width: 0; padding: 20px 0; font-size: 20px; border: 0; border-radius: 10px; background: #333; color: #fff; }
   #stageBar button.small { flex: 0 0 auto; width: 46px; padding: 20px 0; font-size: 18px; }
@@ -124,14 +124,13 @@
   <div id="stageTitle"><span id="stageName"></span><span id="stageCount"></span></div>
   <div id="stageText"></div>
   <div id="modeBar">
-    <button class="play" id="playBtn" onclick="toggleScroll()">▶</button>
     <button id="modeSpeed" onclick="setMode('speed')">Скорость</button>
     <button id="modeMarks" onclick="setMode('marks')">По меткам</button>
   </div>
   <div id="speedBar">
-    <button onclick="speedStep(-1)">Медленнее</button>
-    <span id="speedVal"></span>
-    <button onclick="speedStep(1)">Быстрее</button>
+    <button class="pm" onclick="speedStep(-1)">−</button>
+    <button class="play" id="playBtn" onclick="toggleScroll()">▶</button>
+    <button class="pm" onclick="speedStep(1)">+</button>
   </div>
   <div id="stageBar">
     <button class="small" onclick="fontStep(-2)">A−</button>
@@ -449,8 +448,7 @@
   function paintMode() {
     document.getElementById('modeSpeed').classList.toggle('on', scrollMode === 'speed');
     document.getElementById('modeMarks').classList.toggle('on', scrollMode === 'marks');
-    document.getElementById('speedBar').classList.toggle('show', scrollMode === 'speed');
-    document.getElementById('speedVal').textContent = SPEEDS[speedIdx].name;
+    document.getElementById('speedBar').classList.toggle('hideSpeed', scrollMode !== 'speed');
   }
   var scrollTimer = null;
   var scrolling = false;
