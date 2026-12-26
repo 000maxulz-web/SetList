@@ -660,13 +660,18 @@
     var r = new FileReader();
     r.onload = function() {
       try {
-        var d = JSON.parse(r.result);
+        var d = JSON.parse(String(r.result).trim());
         if (!d.songs) throw 1;
         if (!d.sets) { d.sets = [d.set || [], [], []]; delete d.set; }
         if (!d.sets.length) d.sets = [[]];
         if (d.cur === undefined || d.cur >= d.sets.length) d.cur = 0;
-        data = d; persist(); render(); alert('Готово');
-      } catch (x) { alert('Файл не подходит'); }
+        data = d; persist(); render(); alert('Готово. Песен загружено: ' + d.songs.length);
+      } catch (x) {
+        // Показываем, что именно не так: имя файла, размер, начало содержимого и ошибку
+        alert('Файл не подходит.\nИмя: ' + f.name + '\nРазмер: ' + f.size +
+          '\nНачало: ' + String(r.result).slice(0, 60) + '\nОшибка: ' + (x && x.message ? x.message : 'в файле нет списка песен'));
+      }
+      e.target.value = '';
     };
     r.readAsText(f);
   }
