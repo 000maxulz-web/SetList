@@ -86,6 +86,10 @@
   .genderBox span { flex: 1; color: var(--sub); }
   .genderBox label { display: flex; align-items: center; gap: 6px; }
   .genderBox input { width: 22px; height: 22px; margin: 0; padding: 0; }
+  .bigBtn { display: flex; align-items: center; gap: 16px; width: 100%; padding: 20px 18px; margin-bottom: 12px; border: 0; border-radius: 16px; background: var(--card); color: var(--blue); font-family: inherit; text-align: left; }
+  .bigBtn span { font-size: 34px; }
+  .bigBtn b { font-size: 20px; }
+  .bigBtn small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--sub); }
 </style>
 </head>
 <body>
@@ -140,9 +144,10 @@
 
 <section id="data">
   <p>Сохрани копию песен в файл, а на другом устройстве загрузи её.</p>
-  <button class="btn" onclick="exportData()">Экспорт</button>
-  <p></p>
-  <input type="file" id="importFile" accept=".json" onchange="importData(event)">
+  <button class="bigBtn" onclick="exportData()"><span>📤</span><b>Экспорт<small>Сохранить песни в файл</small></b></button>
+  <button class="bigBtn" onclick="pickFile('replace')"><span>📥</span><b>Импорт<small>Заменить всё песнями из файла</small></b></button>
+  <button class="bigBtn" onclick="pickFile('merge')"><span>➕</span><b>Дополнить<small>Добавить только новые песни из файла</small></b></button>
+  <input type="file" id="importFile" accept=".json,application/json" onchange="importData(event)" style="display:none">
 </section>
 
 <div id="stage">
@@ -666,6 +671,34 @@
     a.click();
   }
 
+  // Что делать с выбранным файлом: 'replace' (заменить всё) или 'merge' (дополнить)
+  var importMode = 'replace';
+  function pickFile(mode) {
+    importMode = mode;
+    document.getElementById('importFile').click();
+  }
+
+  // Одинаковыми считаются песни с тем же названием и исполнителем
+  function songKey(s) {
+    return (String(s.title || '').trim() + '|' + String(s.artist || '').trim()).toLowerCase();
+  }
+
+  // Добавляет только новые песни, имеющиеся песни и сеты не меняет
+  function mergeSongs(list) {
+    var have = {};
+    data.songs.forEach(function(s) { have[songKey(s)] = true; });
+    var added = 0;
+    list.forEach(function(s) {
+      if (have[songKey(s)]) return;
+      have[songKey(s)] = true;
+      while (songById(s.id)) s.id += 1;
+      data.songs.push(s);
+      added++;
+    });
+    persist(); render();
+    alert('Добавлено новых песен: ' + added + '. Уже были в библиотеке: ' + (list.length - added));
+  }
+
   function importData(e) {
     var f = e.target.files[0];
     if (!f) return;
@@ -674,6 +707,8 @@
       try {
         var d = JSON.parse(String(r.result).trim());
         if (!d.songs) throw 1;
+        if (importMode === 'merge') { mergeSongs(d.songs); e.target.value = ''; return; }
+        if (data.songs.length && !confirm('Заменить все песни и сеты тем, что есть в файле?')) { e.target.value = ''; return; }
         if (!d.sets) { d.sets = [d.set || [], [], []]; delete d.set; }
         if (!d.sets.length) d.sets = [[]];
         if (d.cur === undefined || d.cur >= d.sets.length) d.cur = 0;
