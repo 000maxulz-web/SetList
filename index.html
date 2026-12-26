@@ -70,7 +70,18 @@
   #stageBar { display: flex; gap: 6px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); width: 100%; }
   #stageBar button { flex: 1 1 0; min-width: 0; padding: 20px 0; font-size: 20px; border: 0; border-radius: 10px; background: #333; color: #fff; }
   #stageBar button.small { flex: 0 0 auto; width: 46px; padding: 20px 0; font-size: 18px; }
-  #stageBar button.next { background: #3b82f6; flex: 2; }
+  #stageBar button.next { background: #3b82f6; }
+  /* Компактные кнопки (высота 44 точки удобна для пальца), больше места для текста */
+  #stageTitle { padding: 8px 16px 4px; font-size: 16px; }
+  #scrollLabel { padding: 6px 10px 0; border-top: 1px solid #333; font-size: 12px; text-align: center; text-transform: uppercase; letter-spacing: 0.5px; color: #9ca3af; }
+  #modeBar { padding: 4px 10px 0; }
+  #modeBar button, #speedBar button, #speedBar button.play, #speedBar button.pm, #stageBar button, #stageBar button.small { height: 44px; padding-top: 0; padding-bottom: 0; }
+  #modeBar button { font-size: 15px; }
+  #speedBar button.play { font-size: 20px; }
+  #speedBar button.pm { font-size: 24px; }
+  #stageBar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+  #stageBar button { font-size: 16px; }
+  #stageBar button.small { width: 44px; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -123,8 +134,9 @@
 <div id="stage">
   <div id="stageTitle"><span id="stageName"></span><span id="stageCount"></span></div>
   <div id="stageText"></div>
+  <div id="scrollLabel">Прокрутка текста</div>
   <div id="modeBar">
-    <button id="modeSpeed" onclick="setMode('speed')">Скорость</button>
+    <button id="modeSpeed" onclick="setMode('speed')">Авто</button>
     <button id="modeMarks" onclick="setMode('marks')">По меткам</button>
   </div>
   <div id="speedBar">
