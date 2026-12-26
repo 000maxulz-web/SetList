@@ -98,6 +98,8 @@
   /* Пока форма открыта, верхний блок не закреплён, чтобы форме хватало места */
   .stickyBox.formOpen { position: static; }
   .stickyBox.formOpen #libHead { display: none; }
+  #backBtn, #formBody.editing #clearBtn { display: none; }
+  #formBody.editing #backBtn { display: inline-block; }
 </style>
 </head>
 <body>
@@ -134,8 +136,9 @@
     <input id="songDur" placeholder="Длительность: набери цифры, например 345" inputmode="numeric" oninput="maskDur(this)">
     <textarea id="songText" placeholder="Текст песни. Куплеты и припевы раздели пустой строкой" oninput="renderParts()"></textarea>
     <div id="partsBox"></div>
-    <button class="btn" onclick="saveSong()">Сохранить песню</button>
-    <button class="btn gray" onclick="clearForm()">Очистить</button>
+    <button class="btn gray" id="backBtn" onclick="cancelEdit()">← Назад</button>
+    <button class="btn" id="saveBtn" onclick="saveSong()">Сохранить песню</button>
+    <button class="btn gray" id="clearBtn" onclick="clearForm()">Очистить</button>
   </div>
   
   <div id="songList"></div>
@@ -327,8 +330,22 @@
   function setFilter(f) { genderFilter = f; render(); }
   function matchGender(s) { return genderFilter === 'all' || s.gender === genderFilter; }
 
+  // Вид формы: правка («Назад» и «Сохранить изменения») или новая песня
+  function setEditing(on) {
+    document.getElementById('formBody').classList.toggle('editing', on);
+    document.getElementById('saveBtn').textContent = on ? 'Сохранить изменения' : 'Сохранить песню';
+  }
+
+  // «Назад»: выйти из правки без сохранения и вернуться на то же место в списке
+  var backScroll = 0;
+  function cancelEdit() {
+    clearForm(); setForm(false); render();
+    window.scrollTo(0, backScroll);
+  }
+
   function clearForm() {
     editId = null;
+    setEditing(false);
     document.getElementById('formTitle').textContent = 'Добавить новую песню';
     document.getElementById('songTitle').value = '';
     document.getElementById('songArtist').value = '';
@@ -342,6 +359,8 @@
   function editSong(id) {
     var s = data.songs.find(function(x) { return x.id === id; });
     editId = id;
+    backScroll = window.scrollY;
+    setEditing(true);
     document.getElementById('formTitle').textContent = 'Правка песни';
     document.getElementById('songTitle').value = s.title;
     document.getElementById('songArtist').value = s.artist || '';
