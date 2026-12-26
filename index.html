@@ -82,6 +82,10 @@
   #stageBar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
   #stageBar button { font-size: 16px; }
   #stageBar button.small { width: 44px; font-size: 16px; }
+  .genderBox { display: flex; align-items: center; gap: 20px; background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 17px; }
+  .genderBox span { flex: 1; color: var(--sub); }
+  .genderBox label { display: flex; align-items: center; gap: 6px; }
+  .genderBox input { width: 22px; height: 22px; margin: 0; padding: 0; }
 </style>
 </head>
 <body>
@@ -104,6 +108,10 @@
   <div id="formBody">
     <input id="songTitle" placeholder="Название песни">
     <input id="songArtist" placeholder="Исполнитель">
+    <div class="genderBox"><span>Пол исполнителя</span>
+      <label><input type="radio" name="gender" value="m"> муж</label>
+      <label><input type="radio" name="gender" value="f"> жен</label>
+    </div>
     <input id="songDur" placeholder="Длительность: набери цифры, например 345" inputmode="numeric" oninput="maskDur(this)">
     <textarea id="songText" placeholder="Текст песни. Куплеты и припевы раздели пустой строкой" oninput="renderParts()"></textarea>
     <div id="partsBox"></div>
@@ -112,6 +120,11 @@
   </div>
   <hr class="divider">
   <h3>Библиотека песен · <span id="libCount">0</span></h3>
+  <div class="setbar">
+    <button id="filter-all" onclick="setFilter('all')">Все</button>
+    <button id="filter-m" onclick="setFilter('m')">Мужские</button>
+    <button id="filter-f" onclick="setFilter('f')">Женские</button>
+  </div>
   <div id="songList"></div>
 </section>
 
@@ -275,16 +288,28 @@
     var text = document.getElementById('songText').value;
     var dur = parseDur(document.getElementById('songDur').value);
     var marks = partMarks.slice(0, splitParts(text).length);
+    var checked = document.querySelector('input[name="gender"]:checked');
+    var gender = checked ? checked.value : '';
     if (!title) { alert('Введи название'); return; }
     if (dur < 0) { alert('Длительность пиши так: 3:45'); return; }
     if (editId) {
       var s = data.songs.find(function(x) { return x.id === editId; });
-      s.title = title; s.artist = artist; s.text = text; s.dur = dur; s.marks = marks;
+      s.title = title; s.artist = artist; s.text = text; s.dur = dur; s.marks = marks; s.gender = gender;
     } else {
-      data.songs.push({ id: Date.now(), title: title, artist: artist, text: text, dur: dur, marks: marks });
+      data.songs.push({ id: Date.now(), title: title, artist: artist, text: text, dur: dur, marks: marks, gender: gender });
     }
     persist(); clearForm(); setForm(false); render();
   }
+
+  // Отметка пола исполнителя в форме
+  function setGender(g) {
+    document.querySelectorAll('input[name="gender"]').forEach(function(r) { r.checked = r.value === g; });
+  }
+
+  // Фильтр библиотеки: все, мужские или женские
+  var genderFilter = 'all';
+  function setFilter(f) { genderFilter = f; render(); }
+  function matchGender(s) { return genderFilter === 'all' || s.gender === genderFilter; }
 
   function clearForm() {
     editId = null;
@@ -294,6 +319,7 @@
     document.getElementById('songDur').value = '';
     document.getElementById('songText').value = '';
     partMarks = [];
+    setGender('');
     renderParts();
   }
 
@@ -306,6 +332,7 @@
     document.getElementById('songDur').value = s.dur ? fmtDur(s.dur) : '';
     document.getElementById('songText').value = s.text;
     partMarks = (s.marks || []).slice();
+    setGender(s.gender || '');
     renderParts();
     setForm(true);
     window.scrollTo(0, 0);
@@ -363,9 +390,17 @@
     document.getElementById('setTitle').textContent = 'Порядок в сете ' + (data.cur + 1);
 
     var st = curSet();
-    document.getElementById('libCount').textContent = data.songs.length;
-    document.getElementById('selCount').textContent = 'Выбрано: ' + st.filter(songById).length;
-    var sorted = data.songs.slice().sort(function(a, b) {
+    var shown = data.songs.filter(matchGender).length;
+    document.getElementById('libCount').textContent = genderFilter === 'all' ? data.songs.length : shown + ' из ' + data.songs.length;
+    ['all', 'm', 'f'].forEach(function(f) {
+      document.getElementById('filter-' + f).classList.toggle('active', f === genderFilter);
+    });
+    var picked = st.map(songById).filter(Boolean);
+    var pickedSum = picked.reduce(function(a, s) { return a + (s.dur || 0); }, 0);
+    var noDur = picked.filter(function(s) { return !s.dur; }).length;
+    document.getElementById('selCount').textContent = 'Выбрано: ' + picked.length + ' · Общее время: ' + fmtDur(pickedSum) +
+      (noDur ? ' (без длительности: ' + noDur + ')' : '');
+    var sorted = data.songs.filter(matchGender).sort(function(a, b) {
       var aa = (a.artist || '').toLowerCase(), ba = (b.artist || '').toLowerCase();
       if (aa === '' && ba !== '') return 1;
       if (ba === '' && aa !== '') return -1;
@@ -390,7 +425,7 @@
         '<button onclick="editSong(' + s.id + ')">Правка</button>' +
         '<button onclick="deleteSong(' + s.id + ')">✕</button></div>';
     });
-    document.getElementById('songList').innerHTML = html || '<p>Песен пока нет.</p>';
+    document.getElementById('songList').innerHTML = html || (data.songs.length ? '<p>Таких песен пока нет.</p>' : '<p>Песен пока нет.</p>');
 
     var sh = '';
     var sum = 0, missing = 0;
