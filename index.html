@@ -647,7 +647,19 @@
   }
 
   function exportData() {
-    var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    var file = new File([JSON.stringify(data)], 'setlist-backup.json', { type: 'application/json' });
+    // На телефоне открываем меню «Поделиться»: уходит сам файл с песнями
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function(err) {
+        if (err.name !== 'AbortError') downloadFile(file);
+      });
+    } else {
+      downloadFile(file);
+    }
+  }
+
+  // На компьютере просто скачиваем файл
+  function downloadFile(blob) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'setlist-backup.json';
