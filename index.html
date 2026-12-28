@@ -637,7 +637,8 @@
   }
   // Пересчитываем после смены песни и размера шрифта
   var showStagePlain = showStage;
-  showStage = function() { showStagePlain.apply(this, arguments); spreadChords(); };
+  showStage = function() { showStagePlain.apply(this, arguments); spreadChords(); marksSaved = null; };
+  var marksSaved = null;
   var fontStepPlain = fontStep;
   fontStep = function(d) { fontStepPlain(d); spreadChords(); };
 
@@ -752,29 +753,42 @@
 
     // Есть метки частей: едем строго по ним. Нет меток: равномерно по длительности.
     var marks = (s.marks || []).slice(0, partEls.length);
-    var useMarks = marks.length >= 2 && marks.some(function(m) { return m > 0; });
+    var useMarks = marks.some(function(m) { return m > 0; });
     var startOffset = performance.now();
     var fromTop = box.scrollTop;
 
     // Где должен стоять текст в момент t (секунды от начала песни)
     function targetAt(t) {
       if (!useMarks) return maxTop * Math.min(1, t / s.dur);
-      var base = partEls[0].offsetTop;
-      var tops = partEls.map(function(el) { return Math.min(maxTop, el.offsetTop - base); });
-      var ts = marks.slice();
-      ts[0] = ts[0] || 0;
-      var last = tops.length - 1;
-      if (t <= ts[0]) return 0;
-      for (var i = 0; i < last; i++) {
-        var a = ts[i], b = (ts[i + 1] > a) ? ts[i + 1] : s.dur;
-        if (t < b) {
-          var k = (t - a) / (b - a);
-          return tops[i] + (tops[i + 1] - tops[i]) * k;
+      // Опорные точки [время, положение]: в момент метки начало части стоит в центре экрана
+      var pts = [[0, 0]];
+      marks.forEach(function(m, i) {
+        if (m > pts[pts.length - 1][0] && m < s.dur) pts.push([m, Math.max(0, Math.min(maxTop, centerTop(i)))]);
+      });
+      pts.push([s.dur, maxTop]);
+      for (var i = 1; i < pts.length; i++) {
+        if (t <= pts[i][0]) {
+          var a = pts[i - 1], b = pts[i];
+          return a[1] + (b[1] - a[1]) * Math.max(0, (t - a[0]) / (b[0] - a[0]));
         }
       }
-      var tailFrom = ts[last];
-      var tailLen = Math.max(1, s.dur - tailFrom);
-      return tops[last] + (maxTop - tops[last]) * Math.min(1, Math.max(0, (t - tailFrom) / tailLen));
+      return maxTop;
+    }
+
+    // Положение прокрутки, при котором первая строка части i стоит в центре
+    function centerTop(i) {
+      return partEls[i].offsetTop - box.offsetTop + fontSize * 0.7 - box.clientHeight / 2;
+    }
+
+    // Если последней метке не хватает места, чтобы доехать до центра, добавляем его снизу
+    if (useMarks) {
+      var lastMarked = 0;
+      marks.forEach(function(m, i) { if (m > 0) lastMarked = i; });
+      var need = centerTop(lastMarked) - maxTop;
+      if (need > 0) {
+        box.lastChild.style.height = (parseFloat(box.lastChild.style.height) + need) + 'px';
+        maxTop += need;
+      }
     }
 
     // Если уже промотал вручную, подстраиваемся под ближайшее время: ищем t, где цель равна текущему положению
@@ -787,6 +801,8 @@
       }
       t0 = (lo + hi) / 2;
     }
+    // После паузы без ручной прокрутки продолжаем с того же времени песни
+    if (marksSaved && marksSaved.t < s.dur && Math.abs(fromTop - marksSaved.top) < 3) t0 = marksSaved.t;
 
     scrolling = true;
     setPlayIcon();
@@ -796,6 +812,7 @@
       selfMove = true;
       box.scrollTop = targetAt(t);
       selfMove = false;
+      marksSaved = { t: t, top: box.scrollTop };
       if (t < s.dur) scrollTimer = requestAnimationFrame(tick); else stopScroll();
     }
     scrollTimer = requestAnimationFrame(tick);
