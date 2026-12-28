@@ -118,6 +118,11 @@
   #stage.noChords .ch, #stage.noChords .chOnly { display: none; }
   .ch i, .chOnly { letter-spacing: 1.5px; }
   .chOnly { margin-right: 0.6em; }
+  /* Крупная квадратная кнопка ▶ слева на две строки, остальные кнопки прокрутки справа */
+  #modeBar { padding-left: 114px; }
+  #speedBar { position: relative; padding-left: 114px; min-height: 50px; }
+  #speedBar button.play { position: absolute; left: 10px; bottom: 0; width: 94px; height: 94px; padding: 0; font-size: 40px; border-radius: 14px; }
+  #modeBar button { padding-left: 2px; padding-right: 2px; font-size: 14px; }
   #stage.noChords .hasCh { line-height: inherit; }
 </style>
 </head>
