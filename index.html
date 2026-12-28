@@ -151,7 +151,7 @@
       <label><input type="radio" name="gender" value="f"> жен</label>
     </div>
     <input id="songDur" placeholder="Длительность: набери цифры, например 345" inputmode="numeric" oninput="maskDur(this)">
-    <textarea id="songText" placeholder="Текст песни. Части раздели пустой строкой. Название части: {Припев}, аккорд: [Am]" oninput="renderParts()"></textarea>
+    <textarea id="songText" placeholder="Текст песни. Части раздели пустой строкой. Название части: {Припев}, аккорд: [Am]" oninput="renderParts()" onpaste="pasteText(event)"></textarea>
     <div class="insBar" onmousedown="event.preventDefault()">
       <button class="chord" onclick="insertChord()">[ ] Аккорд</button>
       <button onclick="insertPart('Куплет')">{Куплет}</button>
@@ -159,6 +159,7 @@
       <button onclick="insertPart('Бридж')">{Бридж}</button>
       <button onclick="insertPart('Вступление')">{Вступление}</button>
       <button onclick="insertPart('Проигрыш')">{Проигрыш}</button>
+      <button onclick="convertField()">⇄ Преобразовать аккорды</button>
     </div>
     <div id="partsBox"></div>
     <button class="btn gray" id="backBtn" onclick="cancelEdit()">← Назад</button>
@@ -538,6 +539,67 @@
     var before = t.value.slice(0, t.selectionStart);
     var str = (before && before.slice(-1) !== '\n' ? '\n' : '') + '{' + name + '}\n';
     insertAtCursor(str, str.length);
+  }
+
+  // Аккорды строкой над текстом (как на сайтах) переводит в наш формат [Am]
+  var CHORD = /^[A-HАВСЕН][#b♯♭]?(maj|min|dim|aug|sus|add|m|м|M|\+|-|°|ø|[0-9]|[#b])*(\([^)]*\))?(\/[A-HАВСЕН][#b♯♭]?)?$/;
+  var PART = /^\s*\[?\s*(куплет|припев|бридж|вступление|проигрыш|кода|соло|intro|verse|chorus|bridge|outro|solo)(\s*\d+)?\s*\]?\s*[:.]?\s*(.*)$/i;
+  // Русские буквы, похожие на латинские, в аккордах заменяются
+  function fixChord(c) {
+    var ru = { 'А': 'A', 'В': 'B', 'С': 'C', 'Е': 'E', 'Н': 'H', 'м': 'm' };
+    return c.replace(/[АВСЕНм]/g, function(x) { return ru[x]; });
+  }
+  function isChordLine(line) {
+    var t = line.trim().split(/\s+/).filter(function(x) { return !/^(\||-|–|x\d+|х\d+|\(x?\d+\))$/i.test(x); });
+    return t.length > 0 && t.every(function(x) { return CHORD.test(x); });
+  }
+  function wrapChords(line) {
+    return line.trim().split(/\s+/).map(function(x) { return CHORD.test(x) ? '[' + fixChord(x) + ']' : x; }).join(' ');
+  }
+  // Вставляет аккорды в строку текста в те места, над которыми они стояли
+  function mergeLine(chords, text) {
+    var found = [], re = /\S+/g, m;
+    while ((m = re.exec(chords))) if (CHORD.test(m[0])) found.push({ at: m.index, c: fixChord(m[0]) });
+    for (var i = found.length - 1; i >= 0; i--) {
+      while (text.length < found[i].at) text += ' ';
+      text = text.slice(0, found[i].at) + '[' + found[i].c + ']' + text.slice(found[i].at);
+    }
+    return text;
+  }
+  function convertChords(src) {
+    var lines = src.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/\u00a0/g, ' ').split('\n');
+    if (!lines.some(function(l) { var p = l.match(PART); return isChordLine(p ? p[3] : l); })) return src;
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i], p = line.match(PART);
+      if (p && (!p[3].trim() || isChordLine(p[3]))) {
+        if (out.length && out[out.length - 1] !== '') out.push('');
+        var name = p[1].charAt(0).toUpperCase() + p[1].slice(1).toLowerCase() + (p[2] ? ' ' + p[2].trim() : '');
+        out.push('{' + name + '}');
+        if (p[3].trim()) out.push(wrapChords(p[3]));
+      } else if (isChordLine(line)) {
+        var next = lines[i + 1];
+        if (next !== undefined && next.trim() && !isChordLine(next) && !PART.test(next) && next.indexOf('[') < 0) {
+          out.push(mergeLine(line, next)); i++;
+        } else out.push(wrapChords(line));
+      } else out.push(line);
+    }
+    return out.join('\n');
+  }
+
+  // При вставке в поле текста аккорды преобразуются сами
+  function pasteText(e) {
+    var text = e.clipboardData.getData('text/plain');
+    var converted = convertChords(text);
+    if (converted === text) return;
+    e.preventDefault();
+    insertAtCursor(converted, converted.length);
+  }
+  // Для текста, который уже лежит в поле
+  function convertField() {
+    var t = document.getElementById('songText');
+    t.value = convertChords(t.value);
+    renderParts();
   }
 
   // Превращает {Припев} в заголовок, а [Am] в аккорд над словом
