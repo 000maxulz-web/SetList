@@ -116,6 +116,8 @@
   .ch i { position: absolute; left: 0; bottom: 1.75em; font-size: 0.75em; line-height: 1; font-style: normal; font-weight: 700; color: #fbbf24; white-space: nowrap; }
   .chOnly { color: #fbbf24; font-weight: 700; }
   #stage.noChords .ch, #stage.noChords .chOnly { display: none; }
+  .ch i, .chOnly { letter-spacing: 1.5px; }
+  .chOnly { margin-right: 0.6em; }
   #stage.noChords .hasCh { line-height: inherit; }
 </style>
 </head>
@@ -615,9 +617,34 @@
     }).join('');
   }
 
+  // Если соседние аккорды наезжают друг на друга, раздвигаем текст под ними
+  function spreadChords() {
+    document.querySelectorAll('#stage .hasCh').forEach(function(line) {
+      var chords = line.querySelectorAll('.ch');
+      chords.forEach(function(c) { c.style.marginLeft = ''; });
+      var prev = null;
+      chords.forEach(function(c) {
+        var label = c.firstChild;
+        var r = label.getBoundingClientRect();
+        if (!r.width) return;
+        if (prev && Math.abs(r.top - prev.top) < 4 && r.left < prev.right + 12) {
+          c.style.marginLeft = (prev.right + 12 - r.left) + 'px';
+          r = label.getBoundingClientRect();
+        }
+        prev = r;
+      });
+    });
+  }
+  // Пересчитываем после смены песни и размера шрифта
+  var showStagePlain = showStage;
+  showStage = function() { showStagePlain.apply(this, arguments); spreadChords(); };
+  var fontStepPlain = fontStep;
+  fontStep = function(d) { fontStepPlain(d); spreadChords(); };
+
   var showChords = localStorage.getItem('setlistChords') !== 'off';
   function paintChords() {
     document.getElementById('stage').classList.toggle('noChords', !showChords);
+    spreadChords();
     document.getElementById('chordsBtn').classList.toggle('on', showChords);
   }
   function toggleChords() {
