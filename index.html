@@ -123,6 +123,10 @@
   #speedBar { position: relative; padding-left: 114px; min-height: 50px; }
   #speedBar button.play { position: absolute; left: 10px; bottom: 0; width: 94px; height: 94px; padding: 0; font-size: 40px; border-radius: 14px; }
   #modeBar button { padding-left: 2px; padding-right: 2px; font-size: 14px; }
+  #speedBar button.fz { font-size: 18px; }
+  #stageBar button.small.spd { font-size: 24px; }
+  /* В режиме «По меткам» скорость не нужна: кнопки прячутся, остальные остаются на местах */
+  #speedBar.hideSpeed ~ #stageBar .spd { visibility: hidden; }
   #stage.noChords .hasCh { line-height: inherit; }
 </style>
 </head>
@@ -210,13 +214,13 @@
     <button id="chordsBtn" onclick="toggleChords()">Аккорды</button>
   </div>
   <div id="speedBar">
-    <button class="pm" onclick="speedStep(-1)">−</button>
+    <button class="fz" onclick="fontStep(-2)">A−</button>
     <button class="play" id="playBtn" onclick="toggleScroll()">▶</button>
-    <button class="pm" onclick="speedStep(1)">+</button>
+    <button class="fz" onclick="fontStep(2)">A+</button>
   </div>
   <div id="stageBar">
-    <button class="small" onclick="fontStep(-2)">A−</button>
-    <button class="small" onclick="fontStep(2)">A+</button>
+    <button class="small spd" onclick="speedStep(-1)">−</button>
+    <button class="small spd" onclick="speedStep(1)">+</button>
     <button onclick="stageMove(-1)">◀ Назад</button>
     <button class="next" onclick="stageMove(1)">Дальше ▶</button>
     <button onclick="stopShow()">✕</button>
