@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Метроном и Аккомпанемент</title>
   <style>
     :root {
@@ -316,6 +316,40 @@
     }
     #startBtn { background: var(--accent); color: #000; }
     #startBtn.running { background: var(--strong); color: #fff; }
+
+    /* Подгонка под экран телефона */
+    html { -webkit-text-size-adjust: 100%; }
+    button, select, .dot { touch-action: manipulation; }
+    input[type="range"] { min-width: 0; }
+    select { min-width: 0; max-width: 100%; }
+    .controls, .pilot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .subdiv-group { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    @media (max-width: 500px) {
+      body {
+        display: block;
+        padding:
+          calc(8px + env(safe-area-inset-top, 0px))
+          calc(8px + env(safe-area-inset-right, 0px))
+          calc(8px + env(safe-area-inset-bottom, 0px))
+          calc(8px + env(safe-area-inset-left, 0px));
+      }
+      .app { max-width: none; padding: 16px 12px; border-radius: 16px; }
+      .pilot-box { padding: 12px; }
+      select, .pilot-grid select, .chord-select { font-size: 16px; } /* меньше 16px — iPhone увеличивает экран */
+      .pilot-grid { grid-template-columns: minmax(0, 1fr); }
+      .pilot-grid .full { grid-column: auto; }
+      .chords-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chord-slot { min-width: 0; }
+      .vol-row { flex-wrap: wrap; }
+      .vol-row span.vol-title { flex: 1 0 100%; text-align: left; }
+      .vol-row input[type="range"] { height: 32px; }
+      .vol-row span.vol-val { width: 44px; }
+      .step-btn { width: 44px; height: 44px; flex: none; }
+      .sub-btn, .mini-btn, .toggle-btn { min-height: 40px; }
+      .prog-label { flex-wrap: wrap; gap: 8px; }
+      .del-chord { font-size: 20px; padding: 2px 8px; }
+    }
   </style>
 </head>
 <body>
